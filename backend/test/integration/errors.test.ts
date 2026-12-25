@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsString, ValidateNested } from 'class-validator';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Public } from '../../src/common/auth/auth.decorators.js';
 import { AppException } from '../../src/common/errors/app.exception.js';
 import { createApp } from './create-app.js';
 
@@ -21,6 +22,7 @@ class SampleDto {
   item!: ItemDto;
 }
 
+@Public()
 @Controller('sample')
 class SampleController {
   @Post()

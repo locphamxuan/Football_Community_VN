@@ -1,0 +1,84 @@
+# Local development only: every external service is fake and the secrets below protect nothing.
+name: football-community
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: football-community-backend
+  environment:
+    NODE_ENV: development
+    PORT: 3000
+    APP_PUBLIC_URL: http://localhost:3000
+    FRONTEND_URL: http://localhost:5173
+    DATABASE_URL: postgresql://football:football@postgres:5432/football
+    REDIS_URL: redis://redis:6379
+    JWT_ACCESS_SECRET: local-only-access-secret-change-me-0000
+    JWT_REFRESH_SECRET: local-only-refresh-secret-change-me-000
+    DATA_ENCRYPTION_KEY: bG9jYWwtb25seS1lbmNyeXB0aW9uLWtleS0wMDAwMDA=
+    PAYMENT_PROVIDER: fake
+    MAPS_PROVIDER: fake
+    SMS_PROVIDER: fake
+    WEATHER_PROVIDER: fake
+    STORAGE_PROVIDER: local
+  init: true
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: football
+      POSTGRES_PASSWORD: football
+      POSTGRES_DB: football
+    ports: ['127.0.0.1:5433:5432']
+    volumes: ['postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'football']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    # BullMQ requires noeviction; AOF keeps queued jobs across restarts.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports: ['127.0.0.1:6380:6379']
+    volumes: ['redis-data:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DIRECT_URL: postgresql://football:football@postgres:5432/football
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports: ['127.0.0.1:3000:3000']
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ['node', 'dist/main.worker.js']
+
+volumes:
+  postgres-data:
+  redis-data:

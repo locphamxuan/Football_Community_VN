@@ -23,5 +23,6 @@ ENV NODE_ENV=production
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
+RUN mkdir uploads && chown node:node uploads
 USER node
 CMD ["node", "dist/main.api.js"]

@@ -24,6 +24,20 @@ npm run build
 npm run start:api      # hoặc start:worker
 ```
 
+## Tài khoản Admin và mã OTP khi chạy thử
+
+Tạo tài khoản Admin (mật khẩu từ 12 ký tự), không có API cho việc này:
+
+```
+docker compose exec -e ADMIN_PHONE=0901234567 -e ADMIN_PASSWORD=<mật khẩu> api node dist/seed-admin.js
+```
+
+SMS giả lập không ghi mã OTP vào nhật ký. Đọc tin cuối cùng của một số điện thoại bằng:
+
+```
+docker compose exec redis redis-cli get fake-sms:+84901234567
+```
+
 ## Kiểm tra trước khi commit
 
 ```

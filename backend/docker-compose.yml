@@ -21,6 +21,7 @@ x-app: &app
     SMS_PROVIDER: fake
     WEATHER_PROVIDER: fake
     STORAGE_PROVIDER: local
+    UPLOAD_DIR: /app/uploads
   init: true
   restart: unless-stopped
   depends_on:
@@ -69,6 +70,7 @@ services:
   api:
     <<: *app
     ports: ['127.0.0.1:3000:3000']
+    volumes: ['uploads:/app/uploads']
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health']
       interval: 5s
@@ -82,3 +84,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  uploads:

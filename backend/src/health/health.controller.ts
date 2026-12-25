@@ -1,5 +1,6 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiServiceUnavailableResponse } from '@nestjs/swagger';
+import { Public } from '../common/auth/auth.decorators.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
@@ -32,6 +33,7 @@ async function check(probe: Promise<unknown>): Promise<State> {
   }
 }
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

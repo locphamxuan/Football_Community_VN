@@ -17,3 +17,128 @@ model SystemConfig {
 
   @@map("system_configs")
 }
+
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DELETED
+}
+
+enum PlayerPosition {
+  GOALKEEPER
+  DEFENDER
+  MIDFIELDER
+  FORWARD
+}
+
+enum MapsStatus {
+  FOUND
+  NOT_FOUND
+}
+
+enum OwnerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Province {
+  id    String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name  String @unique
+  areas Area[]
+
+  @@map("provinces")
+}
+
+/// Familiar district names. An area groups several wards.
+model Area {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provinceId String   @map("province_id") @db.Uuid
+  name       String
+  sortOrder  Int      @map("sort_order")
+  province   Province @relation(fields: [provinceId], references: [id])
+  users      User[]
+
+  @@unique([provinceId, name])
+  @@map("areas")
+}
+
+model User {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// E.164. Null only after the account is deleted, so the number can register again.
+  phone             String?         @unique
+  passwordHash      String?         @map("password_hash")
+  role              Role            @default(USER)
+  status            UserStatus      @default(ACTIVE)
+  name              String?
+  avatarKey         String?         @map("avatar_key")
+  areaId            String?         @map("area_id") @db.Uuid
+  preferredPosition PlayerPosition? @map("preferred_position")
+  termsAcceptedAt   DateTime?       @map("terms_accepted_at") @db.Timestamptz(3)
+  dataConsentAt     DateTime?       @map("data_consent_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  area              Area?           @relation(fields: [areaId], references: [id])
+  refreshTokens     RefreshToken[]
+  ownerRequests     OwnerRequest[]
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// One family per login. Reusing a rotated token revokes the whole family.
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model OwnerRequest {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String             @map("user_id") @db.Uuid
+  venueName       String             @map("venue_name")
+  address         String
+  googlePlaceId   String?            @map("google_place_id")
+  mapsStatus      MapsStatus         @map("maps_status")
+  status          OwnerRequestStatus @default(PENDING)
+  phoneVerifiedAt DateTime?          @map("phone_verified_at") @db.Timestamptz(3)
+  verifyNote      String?            @map("verify_note")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user            User               @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([googlePlaceId])
+  @@map("owner_requests")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @map("entity_id") @db.Uuid
+  before    Json?
+  after     Json?
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor     User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

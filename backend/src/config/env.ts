@@ -37,6 +37,8 @@ const envSchema = z
     SMS_PROVIDER: z.enum(['fake']),
     WEATHER_PROVIDER: z.enum(['fake']),
     STORAGE_PROVIDER: z.enum(['local']),
+    UPLOAD_DIR: z.string().default('uploads'),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
   })

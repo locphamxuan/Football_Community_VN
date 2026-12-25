@@ -55,7 +55,7 @@ Hệ thống chỉ giữ tiền cọc. Mỗi sân tự khai báo mốc hủy, t�
 | Tình huống | Tiền cọc |
 | --- | --- |
 | Khách hủy trước mốc hủy | Hoàn đủ cho khách |
-| Khách hủy sau mốc hủy | Chuyển cho chủ sân |
+| Khách hủy sau mốc hủy | Chuyển cho chủ sân đúng mức cọc; phần chuyển thừa hoàn cho khách |
 | Khách đến đá | Chuyển cho chủ sân, tính vào tiền sân |
 | Khách không đến | Chuyển cho chủ sân |
 | Chủ sân hủy | Hoàn đủ cho khách |
@@ -151,7 +151,7 @@ Nguyên tắc chung: không bán trùng giờ, không mất dấu tiền của k
 | Quá 10 phút chưa trả cọc | Mở lại khung giờ | Báo mất chỗ, có nút đặt lại |
 | Tiền về sau khi hết giờ giữ chỗ | Giờ còn trống thì vẫn đặt thành công, đã có người khác thì hệ thống hoàn 100% | Kết quả và số tiền sẽ được hoàn |
 | Chuyển thiếu | Chưa tính là đã đặt; hết giờ vẫn thiếu thì hoàn lại | Số tiền còn thiếu |
-| Chuyển thừa | Trừ phần thừa vào tiền sân | Số tiền còn phải trả tại sân |
+| Chuyển thừa | Trừ phần thừa vào tiền sân; khách hủy sau mốc hủy thì hoàn phần thừa cho khách | Số tiền còn phải trả tại sân, hoặc phần thừa sẽ được hoàn |
 | Sai nội dung, không khớp lượt đặt nào | Đưa vào danh sách tiền lệch để Admin kiểm tra | Hướng dẫn liên hệ hỗ trợ của web |
 | Đối tác báo một giao dịch hai lần | Chỉ ghi nhận một lần | Không ảnh hưởng |
 | Đối tác thanh toán bị gián đoạn | Tạm ngừng nhận lượt đặt mới; khi có lại thì đọc bù giao dịch | Báo tạm thời chưa đặt online được, kèm số điện thoại sân |
@@ -211,6 +211,13 @@ Chủ dự án trả lời phỏng vấn ngày 25/12/2026.
 | Chủ đề | Quyết định |
 | --- | --- |
 | Mục đích | Kinh doanh thật |
+| Chủ sân xóa tài khoản | Được, khi không còn lượt đặt chưa đá, cọc chưa chuyển và khiếu nại chưa giải quyết |
+| Cách tính giá | Bảng giá tính theo giờ; lượt đặt qua nhiều khung giá thì tính theo số phút ở mỗi khung |
+| Ngày lễ | Hệ thống có sẵn danh sách lễ Việt Nam; chủ sân chỉ đặt giá, không đặt thì dùng giá ngày thường |
+| Thời lượng đặt | Chủ sân bật 60, 90, 120 phút theo cụm sân |
+| Chuyển thừa rồi hủy sau mốc | Hoàn phần thừa cho khách, chủ sân nhận đúng mức cọc |
+| Webhook bị sót | Máy chủ hỏi lại payOS thấy đủ tiền thì vẫn tính là đã đặt |
+| Hủy khi đang chờ cọc | Khách tự hủy được, nhả chỗ ngay |
 | Nguồn lực | 2 người code. Làm đủ bản cơ bản, không cắt bớt; dự kiến ban đầu 2 tuần, xem kế hoạch bên dưới |
 | Ghép đối | Làm ở giai đoạn sau |
 | Nơi ra mắt | TP. Hồ Chí Minh, chưa có chủ sân dùng thử |

@@ -228,7 +228,7 @@ Hệ thống tự chuyển trạng thái khi nhận cọc hoặc hết giờ gi�
 | TK-01 | Đăng ký bằng số điện thoại và mật khẩu | Phải nhập đúng OTP; mỗi số chỉ có một tài khoản; tài khoản mới luôn là người dùng; lượt đặt cũ của số đó khi còn là guest hiện trong lịch đặt |
 | TK-02 | Đăng nhập, đăng xuất, quên và đổi mật khẩu | Sai mật khẩu 5 lần thì khóa đăng nhập 15 phút; đặt lại mật khẩu qua OTP |
 | TK-04 | Hồ sơ người dùng | Có tên, ảnh, khu vực, vị trí sở trường; người dùng khác không thấy số điện thoại, chủ sân chỉ thấy số của người đã đặt sân mình |
-| TK-05 | Xóa tài khoản | Không xóa được khi còn lượt đặt chưa đá hoặc đang là trưởng đội |
+| TK-05 | Xóa tài khoản | Người dùng không xóa được khi còn lượt đặt chưa đá hoặc đang là trưởng đội; chủ sân không xóa được khi còn lượt đặt chưa đá, cọc chưa chuyển hoặc khiếu nại chưa giải quyết |
 | TK-06 | Yêu cầu quyền chủ sân | Gửi từ trang hồ sơ kèm tên và địa chỉ sân; hệ thống tự kiểm tra sân có trên Google Maps không; không tìm thấy thì chưa cấp quyền được; người gửi xem được trạng thái chờ hoặc đã cấp |
 | AD-01 | Admin cấp quyền chủ sân | Admin gọi số điện thoại của sân trên Google Maps và ghi kết quả xác minh trước khi cấp; chỉ cấp khi tài khoản không còn trong đội và không còn lượt đặt chưa đá; cấp xong thì mất chức năng người dùng |
 | AD-05 | Admin xử lý tiền lệch | Có danh sách khoản lệch và khiếu nại về tiền cọc; gắn được khoản tiền vào đúng lượt đặt, hoàn cho khách hoặc chuyển lại cho chủ sân; bắt buộc nêu lý do và ghi nhật ký; không sửa được giá, lịch hay doanh thu |
@@ -278,7 +278,7 @@ Hệ thống tự chuyển trạng thái khi nhận cọc hoặc hết giờ gi�
 | CS-02 | Quản lý cụm sân | Mỗi tài khoản một cụm sân, khớp với địa điểm đã kiểm tra trên Google Maps; sửa địa chỉ, vị trí, ảnh, tiện ích, giờ mở cửa từng ngày; tự bật hoặc tắt hiển thị |
 | CS-03 | Quản lý sân con | Có tên, loại 5, 7 hoặc 11, trạng thái hoạt động hoặc bảo trì |
 | CS-04 | Khai báo sân ghép | Đặt sân ghép thì khóa các sân thành phần và ngược lại |
-| CS-05 | Bảng giá | Theo loại sân, ngày trong tuần, khung giờ và ngày lễ |
+| CS-05 | Bảng giá | Theo loại sân, ngày trong tuần, khung giờ và ngày lễ; giá tính theo giờ; lượt đặt qua nhiều khung giá thì tính theo số phút ở mỗi khung; danh sách ngày lễ có sẵn trong hệ thống, chưa đặt giá lễ thì dùng giá ngày thường |
 | CS-06 | Lịch tổng quan | Xem theo ngày và tuần; mỗi ô cho biết trống, chờ cọc, đã đặt kèm tên, hoặc bảo trì |
 | CS-07 | Khóa khung giờ | Không khóa được giờ đã có người đặt |
 | CS-08 | Nhập khách ngoài | Chỉ cần tên và giờ, số điện thoại tùy chọn; cũng bị chặn nếu trùng giờ |
@@ -317,7 +317,7 @@ Mọi quy tắc được kiểm tra ở máy chủ. Các con số là đề xu�
 | QT-01 | Một sân con không có hai lượt đặt còn hiệu lực trùng giờ, tính cả sân ghép và sân thành phần |
 | QT-02 | Lượt Chờ cọc cũng giữ chỗ như lượt Đã đặt, cho đến khi hết thời gian chờ trả cọc |
 | QT-03 | Giờ đá nằm trọn trong giờ mở cửa; cho phép ca qua nửa đêm nếu cụm sân mở qua đêm |
-| QT-04 | Giờ bắt đầu theo bước 30 phút; thời lượng 60, 90 hoặc 120 phút tùy chủ sân mở |
+| QT-04 | Giờ bắt đầu theo bước 30 phút; thời lượng 60, 90 hoặc 120 phút, chủ sân bật theo cụm sân |
 | QT-05 | Đặt trước ít nhất 2 giờ và không quá 30 ngày; chủ sân nhập khách ngoài không bị giới hạn 2 giờ |
 | QT-06 | Mỗi số điện thoại có tối đa 3 lượt Chờ cọc cùng lúc, tính chung guest và người dùng |
 | QT-07 | Giá, tỉ lệ cọc và chính sách hoàn cọc được chụp lại lúc đặt, thay đổi sau đó không ảnh hưởng lượt đã đặt |
@@ -326,12 +326,12 @@ Mọi quy tắc được kiểm tra ở máy chủ. Các con số là đề xu�
 | QT-10 | Một người tham gia tối đa 5 đội và làm trưởng tối đa 2 đội |
 | QT-25 | Guest chỉ được giữ chỗ sau khi OTP đúng; đang nhập OTP thì chưa giữ chỗ |
 | QT-26 | Mọi lượt đặt trên web đều phải trả cọc, ở mọi sân, đặt nguyên sân hay ghép đối; chủ sân không tắt được. Khách ngoài do chủ sân tự nhập thì không cần |
-| QT-15 | Lượt đặt chỉ thành Đã đặt khi máy chủ nhận được báo có tiền, không dựa vào màn hình của người đặt |
+| QT-15 | Lượt đặt chỉ thành Đã đặt khi máy chủ nhận được báo có tiền, hoặc hỏi lại đối tác thanh toán và thấy đã đủ tiền; không dựa vào màn hình của người đặt |
 | QT-16 | Một giao dịch được báo nhiều lần chỉ ghi nhận một lần |
 | QT-17 | Tiền về sau khi hết giờ giữ chỗ: khung giờ còn trống thì vẫn đặt thành công, đã có người khác thì hoàn 100% cọc |
 | QT-22 | Tiền lưu bằng số nguyên VND; phần cọc lẻ làm tròn lên 1.000 đồng |
-| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì phần thừa trừ vào tiền sân |
-| QT-31 | Hủy trước mốc hủy của sân thì hoàn 100% cọc, sau mốc thì cọc thuộc về chủ sân. Đặt sân khi đã qua mốc hủy thì phải báo rõ là không được hoàn nếu hủy |
+| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì phần thừa trừ vào tiền sân; khách hủy sau mốc hủy thì phần thừa hoàn cho khách, chủ sân nhận đúng mức cọc |
+| QT-31 | Hủy trước mốc hủy của sân thì hoàn 100% cọc, sau mốc thì cọc thuộc về chủ sân. Đặt sân khi đã qua mốc hủy thì phải báo rõ là không được hoàn nếu hủy. Khách tự hủy được khi đang Chờ cọc: nhả chỗ ngay, tiền đã chuyển thiếu hoặc về sau đó thì hoàn 100% |
 | QT-32 | Nút Không đá vì mưa chỉ mở trước giờ đá và khi dữ liệu thời tiết cho thấy khu vực sân đang mưa; dùng nút này thì hoàn 100% cọc kể cả sau mốc hủy |
 | QT-33 | Cọc chỉ được chuyển cho chủ sân sau khi hết giờ đá; mỗi khoản cọc chỉ hoàn hoặc chuyển đúng một lần |
 | QT-35 | Khiếu nại về sân gửi được đến 7 ngày sau giờ đá và do chủ sân giải quyết, Admin không phân xử. Khiếu nại này không làm dừng việc chuyển cọc |

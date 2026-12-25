@@ -21,7 +21,7 @@ NestJS, TypeScript strict, PostgreSQL trên Neon, Redis (Socket.IO, BullMQ), Pri
 ## Quy tắc không được vi phạm
 
 - Không có hai lượt đặt trùng giờ trên một sân; ràng buộc nằm ở Postgres, tính cả sân ghép.
-- Lượt đặt chỉ thành `BOOKED` khi máy chủ nhận webhook payOS đúng chữ ký và đủ tiền.
+- Lượt đặt trên web chỉ thành `BOOKED` khi máy chủ xác nhận đủ tiền từ payOS: nhận webhook đúng chữ ký, hoặc tự hỏi lại payOS khi webhook bị sót. Không bao giờ dựa vào màn hình của người đặt.
 - Mỗi khoản cọc chỉ được hoàn hoặc chuyển đúng một lần. Chưa biết kết quả lệnh chi cũ thì không tạo lệnh mới.
 - Tiền là số nguyên VND. Thời gian lưu `timestamptz`, tính theo giờ Asia/Ho_Chi_Minh.
 - Một tài khoản chỉ có một vai trò. Admin không sửa được sân, giá, lượt đặt hay doanh thu.

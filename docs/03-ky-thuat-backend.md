@@ -62,22 +62,23 @@ Module không đọc bảng của module khác, chỉ gọi qua service. Riêng 
 
 | Bảng | Cột chính |
 | --- | --- |
-| `users` | phone (duy nhất), password\_hash, role (USER, OWNER, ADMIN), name, avatar\_url, area\_id, status |
-| `refresh_tokens` | user\_id, token\_hash, expires\_at, revoked\_at |
+| `users` | phone (duy nhất), password\_hash, role (USER, OWNER, ADMIN), name, avatar\_key, area\_id, preferred\_position, status, terms\_accepted\_at, data\_consent\_at; xóa tài khoản thì giữ dòng, xóa dữ liệu cá nhân |
+| `refresh_tokens` | user\_id, family\_id (một lần đăng nhập), token\_hash, expires\_at, revoked\_at |
 | `owner_requests` | user\_id, venue\_name, address, google\_place\_id, maps\_status, phone\_verified\_at, verify\_note, status |
 | `provinces`, `wards`, `areas` | danh mục hành chính; `areas` là khu vực theo tên quận quen dùng, gồm nhiều phường |
-| `venues` | owner\_id (duy nhất), name, address, ward\_id, lat, lng, google\_place\_id, amenities, is\_visible |
+| `venues` | owner\_id (duy nhất), name, address, ward\_id, lat, lng, google\_place\_id, amenities, allowed\_durations (60, 90, 120), is\_visible |
 | `venue_hours` | venue\_id, weekday, open\_time, close\_time, qua nửa đêm |
 | `venue_deposit_settings` | venue\_id, deposit\_percent, cancel\_before\_hours, bank\_bin, bank\_account\_number, bank\_account\_name |
 | `pitches` | venue\_id, name, type (5, 7, 11), status, is\_combined |
 | `pitch_components` | combined\_pitch\_id, component\_pitch\_id |
-| `price_rules` | venue\_id, pitch\_type, weekday hoặc ngày lễ, start\_time, end\_time, price |
+| `price_rules` | venue\_id, pitch\_type, weekday hoặc ngày lễ, start\_time, end\_time, price (mỗi giờ) |
+| `holidays` | date, name; danh sách lễ Việt Nam do hệ thống nạp sẵn |
 | `bookings` | code, pitch\_id, source (WEB, WALK\_IN), user\_id, team\_id, guest\_name, guest\_phone, start\_at, end\_at, status, total\_amount, deposit\_amount, cancel\_deadline, hold\_expires\_at, cash\_collected, cancel\_reason, lookup\_token\_hash |
 | `occupancies` | unit\_pitch\_id, during (tstzrange), kind (BOOKING, BLOCK), booking\_id, block\_id, active |
 | `pitch_blocks` | pitch\_id, start\_at, end\_at, reason |
 | `payment_requests` | booking\_id, order\_code (duy nhất), payment\_link\_id, amount, status, expires\_at |
 | `payment_transactions` | provider\_reference (duy nhất), order\_code, amount, paid\_at, raw\_payload, match\_status |
-| `deposits` | booking\_id (duy nhất), amount, status, review\_reason |
+| `deposits` | booking\_id (duy nhất), amount, excess\_amount (phần chuyển thừa), status, review\_reason |
 | `payouts` | kind (REFUND, OWNER\_PAYOUT), reference\_id (duy nhất), idempotency\_key (duy nhất), amount, bank\_bin, account\_number, provider\_payout\_id, status, attempt, error |
 | `payout_items` | payout\_id, deposit\_id, amount |
 | `complaints`, `complaint_messages` | booking\_id, category, assignee (OWNER, ADMIN), status, resolution; nội dung trả lời và ảnh |
@@ -121,8 +122,9 @@ Các bước khi bấm Đặt sân, trong một transaction:
 
 | Lượt đặt | Chuyển sang | Khi nào |
 | --- | --- | --- |
-| `PENDING_DEPOSIT` | `BOOKED` | Webhook báo đủ tiền cọc |
+| `PENDING_DEPOSIT` | `BOOKED` | Webhook báo đủ tiền cọc, hoặc hỏi lại payOS thấy đã đủ |
 | `PENDING_DEPOSIT` | `EXPIRED` | Quá 10 phút chưa đủ cọc |
+| `PENDING_DEPOSIT` | `CANCELLED` | Khách tự hủy khi chờ cọc; tiền về sau đó thì hoàn 100% |
 | `EXPIRED` | `BOOKED` | Tiền về trễ và giờ đó vẫn trống |
 | `BOOKED` | `CANCELLED` | Khách hủy, chủ sân hủy, hoặc không đá vì mưa |
 | `BOOKED` | `COMPLETED` | Chủ sân ghi Hoàn tất, hoặc tự động sau 2 giờ |
@@ -165,7 +167,7 @@ Mọi lần chuyển trạng thái đi qua một hàm duy nhất, khóa dòng b�
 | Về trễ, giờ còn trống | Ghi lại `occupancies`, thành `BOOKED` (QT-17) |
 | Về trễ, giờ đã có người | Hoàn 100% (QT-17) |
 
-Phần thừa cộng vào khoản cọc web đang giữ, vì tiền đó cũng phải chuyển cho chủ sân.
+Phần thừa ghi ở `excess_amount`, đi cùng khoản cọc khi hoàn 100% hoặc khi khách đến đá. Riêng khi khách hủy sau mốc hủy, phần thừa hoàn cho khách bằng một lệnh chi riêng, chủ sân nhận đúng mức cọc. Phần cọc và phần thừa đều chỉ được hoàn hoặc chuyển đúng một lần.
 
 ### Hoàn cọc và chuyển cọc
 
@@ -212,9 +214,10 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 
 | Đường dẫn | Ai | Yêu cầu |
 | --- | --- | --- |
-| `POST /auth/otp`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/reset` | G, U, O, A | TK-01, TK-02 |
-| `GET, PATCH, DELETE /me` | U, O | TK-04, TK-05 |
-| `POST, GET /me/owner-request` | U | TK-06 |
+| `POST /auth/otp`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/reset`, `/auth/password/change` | G, U, O, A | TK-01, TK-02 |
+| `GET, PATCH, DELETE /me`, `PUT /me/avatar` | U, O | TK-04, TK-05 |
+| `POST /me/owner-request` | U | TK-06 |
+| `GET /me/owner-request` | U, O | TK-06 |
 | `GET /areas`, `GET /venues`, `GET /venues/{id}`, `GET /venues/{id}/availability` | G, U | SB-01 đến SB-05 |
 | `POST /bookings/quote`, `POST /bookings` | G, U | SB-06 |
 | `GET /bookings/{id}`, `GET /me/bookings` | G, U | SB-07, SB-08 |
@@ -229,7 +232,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `POST /owner/bookings/{id}/move`, `/cancel`, `/complete`, `/no-show` | O | DS-05 đến DS-07 |
 | `GET /owner/deposits`, `GET /owner/revenue` | O | DS-09, DT-01 đến DT-03 |
 | `GET /owner/complaints`, `POST /owner/complaints/{id}/reply`, `/resolve` | O | DS-10 |
-| `GET /admin/owner-requests`, `POST /admin/owner-requests/{id}/approve`, `/reject` | A | AD-01 |
+| `GET /admin/owner-requests`, `GET /admin/owner-requests/{id}` (kèm số điện thoại đọc trực tiếp từ Google Maps, không lưu), `POST /admin/owner-requests/{id}/approve`, `/reject` | A | AD-01 |
 | `GET /admin/payment-issues`, `POST /admin/payment-issues/{id}/match`, `/refund`, `/release` | A | AD-05 |
 | `GET /admin/payout-balance` | A | AD-06 |
 | `POST /webhooks/payos` | payOS | QT-15, QT-16 |
@@ -240,10 +243,11 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 ## Bảo mật
 
 - Mật khẩu băm bằng Argon2id. Access token sống 15 phút, refresh token 30 ngày và đổi mới mỗi lần dùng.
-- OTP 6 số, sống 5 phút, lưu dạng băm trong Redis, sai 5 lần thì hủy. Giới hạn gửi theo số điện thoại và theo IP.
+- OTP 6 số, sống 5 phút, lưu dạng băm trong Redis, sai 5 lần thì hủy. Giới hạn gửi theo số điện thoại (cách nhau 60 giây, 5 lần mỗi giờ) và theo IP (30 lần mỗi giờ). Chạy sau proxy thì khai báo `TRUST_PROXY_HOPS` để lấy đúng IP.
 - Đường dẫn tra cứu của guest dùng chuỗi ngẫu nhiên ít nhất 128 bit, chỉ lưu bản băm.
 - Số tài khoản ngân hàng được mã hóa khi lưu, khi hiển thị chỉ hiện 4 số cuối.
-- Tài khoản Admin đầu tiên tạo bằng lệnh seed, không có API đăng ký Admin.
+- Tài khoản Admin đầu tiên tạo bằng lệnh `seed:admin`, không có API đăng ký Admin.
+- Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên.
 - Khóa bí mật chỉ nằm trong biến môi trường, không đưa vào git.
 
 ## Docker và biến môi trường
@@ -280,6 +284,8 @@ GOOGLE_MAPS_API_KEY=
 SMS_PROVIDER=fake
 WEATHER_PROVIDER=fake
 STORAGE_PROVIDER=local
+UPLOAD_DIR=uploads       # nơi lưu ảnh khi dùng local
+TRUST_PROXY_HOPS=0       # số proxy đứng trước api
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 ```
@@ -307,6 +313,17 @@ Làm từng bước, mỗi bước một nhánh. Bước sau chỉ bắt đầu 
 | 8 | Đội và chat | DB, CH đạt |
 | 9 | Doanh thu, khiếu nại, không đá vì mưa | DT, SB-11, DS-10, QT-32, QT-35 đạt |
 | 10 | Nối payOS thật, thử số tiền nhỏ, tải và bảo mật | Toàn bộ kịch bản nghiệm thu đạt |
+
+Một số điều kiện của bước 2 cần dữ liệu của bước sau. Khi làm các bước này phải nối lại:
+
+| Bước | Nối vào |
+| --- | --- |
+| 3 | Chủ sân xóa tài khoản thì ẩn cụm sân (TK-05) |
+| 5 | Lượt đặt cũ của guest tự vào tài khoản mới (TK-01); chặn xóa tài khoản và chặn cấp quyền chủ sân khi còn lượt đặt chưa đá (TK-05, AD-01) |
+| 6 | Chặn chủ sân xóa tài khoản khi còn cọc chưa chuyển (TK-05) |
+| 7 | Báo khi được cấp quyền chủ sân (TB-14) |
+| 8 | Chặn xóa tài khoản khi đang là trưởng đội (TK-05); chặn cấp quyền chủ sân khi còn trong đội (AD-01) |
+| 9 | Chặn chủ sân xóa tài khoản khi còn khiếu nại chưa giải quyết (TK-05) |
 
 Câu lệnh mở đầu gợi ý:
 

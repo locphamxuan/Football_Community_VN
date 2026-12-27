@@ -11,6 +11,7 @@ interface GooglePlace {
   formattedAddress?: string;
   nationalPhoneNumber?: string;
   googleMapsUri?: string;
+  location?: { latitude: number; longitude: number };
 }
 
 /** Places API (New): https://developers.google.com/maps/documentation/places/web-service */
@@ -34,7 +35,7 @@ export class GoogleMapsClient extends MapsClient {
   async getPlace(placeId: string): Promise<MapsPlace> {
     const place = await this.call<GooglePlace>(
       `/places/${encodeURIComponent(placeId)}?languageCode=vi`,
-      'id,displayName,formattedAddress,nationalPhoneNumber,googleMapsUri',
+      'id,displayName,formattedAddress,nationalPhoneNumber,googleMapsUri,location',
     );
     return {
       placeId: place.id,
@@ -42,6 +43,9 @@ export class GoogleMapsClient extends MapsClient {
       address: place.formattedAddress ?? '',
       phone: place.nationalPhoneNumber ?? null,
       mapsUrl: place.googleMapsUri ?? null,
+      location: place.location
+        ? { lat: place.location.latitude, lng: place.location.longitude }
+        : null,
     };
   }
 

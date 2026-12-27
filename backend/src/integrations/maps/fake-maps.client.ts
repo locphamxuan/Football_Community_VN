@@ -13,6 +13,14 @@ export class FakeMapsClient extends MapsClient {
   getPlace(placeId: string): Promise<MapsPlace> {
     const key = Buffer.from(placeId.replace('fake-', ''), 'base64url').toString();
     const [name, address] = JSON.parse(key) as [string, string];
-    return Promise.resolve({ placeId, name, address, phone: '028 3812 3456', mapsUrl: null });
+    return Promise.resolve({
+      placeId,
+      name,
+      address,
+      phone: '028 3812 3456',
+      mapsUrl: null,
+      // Unknown location: owners can pin their venue anywhere during development.
+      location: null,
+    });
   }
 }

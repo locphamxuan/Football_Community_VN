@@ -23,13 +23,19 @@ describe('GoogleMapsClient', () => {
   });
 
   it('reads the phone the admin must call', async () => {
-    reply({ id: 'abc', displayName: { text: 'Sân A' }, nationalPhoneNumber: '028 1234 5678' });
+    reply({
+      id: 'abc',
+      displayName: { text: 'Sân A' },
+      nationalPhoneNumber: '028 1234 5678',
+      location: { latitude: 10.7, longitude: 106.6 },
+    });
     expect(await maps.getPlace('abc')).toEqual({
       placeId: 'abc',
       name: 'Sân A',
       address: '',
       phone: '028 1234 5678',
       mapsUrl: null,
+      location: { lat: 10.7, lng: 106.6 },
     });
   });
 

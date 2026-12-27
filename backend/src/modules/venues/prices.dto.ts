@@ -16,7 +16,7 @@ import { DayType } from '../../generated/prisma/enums.js';
 import { PITCH_TYPES } from './pitches.dto.js';
 
 const PRICE_STEP = 1_000;
-const MAX_PRICE = 100_000_000;
+export const MAX_PRICE = 100_000_000;
 
 class PriceWindowDto {
   @ApiProperty({ enum: PITCH_TYPES })

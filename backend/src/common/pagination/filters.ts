@@ -3,7 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMinSize, ArrayUnique, IsEnum, IsOptional } from 'class-validator';
 import { AppException } from '../errors/app.exception.js';
-import { addDays, startOfDay } from '../time/clock.js';
+import { DAY_MINUTES, MINUTE_MS, startOfDay } from '../time/clock.js';
 import { IsDay, IsTrimmedText } from '../validation/field.decorators.js';
 
 /** Free text typed into a search box. */
@@ -49,6 +49,6 @@ export function inDays(from?: string, to?: string): { gte?: Date; lt?: Date } {
   }
   return {
     gte: from ? startOfDay(from) : undefined,
-    lt: to ? startOfDay(addDays(to, 1)) : undefined,
+    lt: to ? new Date(startOfDay(to).getTime() + DAY_MINUTES * MINUTE_MS) : undefined,
   };
 }

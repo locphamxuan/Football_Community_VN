@@ -107,6 +107,13 @@ describe('auth', () => {
       await client.requestOtp().expect(429);
     });
 
+    it('lets people reset the password right after hearing the phone is taken', async () => {
+      const client = await signUp(app);
+      await client.skipResendWait();
+      await client.requestOtp('REGISTER').expect(409);
+      await client.requestOtp('RESET_PASSWORD').expect(200);
+    });
+
     it('limits sending per IP', async () => {
       const client = new Client(app);
       await client.redis.set(`otp-limit:ip:${client.ip}`, 30, 'EX', 3600);
@@ -197,15 +204,60 @@ describe('auth', () => {
   });
 
   describe('sessions', () => {
+    const refresh = (client: Client, refreshToken: string) =>
+      client.send('post', '/auth/refresh', { refreshToken });
+
+    it('ends the session when one token is used twice at the same moment', async () => {
+      const client = await signUp(app);
+      const results = await Promise.all([
+        refresh(client, client.session.refreshToken),
+        refresh(client, client.session.refreshToken),
+      ]);
+      expect(results.map(({ status }) => status).toSorted()).toEqual([200, 401]);
+      const winner = results.find(({ status }) => status === 200)?.body as Session;
+      await refresh(client, winner.refreshToken).expect(401);
+    });
+
+    it('leaves no old session behind when the password changes during sign-in and refresh', async () => {
+      const attempt = async () => {
+        const client = await signUp(app);
+        let latest = client.session.refreshToken;
+        const keepRefreshing = async () => {
+          for (;;) {
+            const res = await refresh(client, latest);
+            if (res.status !== 200) return;
+            latest = (res.body as Session).refreshToken;
+          }
+        };
+        const refreshing = keepRefreshing();
+        const [change, ...logins] = await Promise.all([
+          client.send('post', '/auth/password/change', {
+            currentPassword: PASSWORD,
+            newPassword: 'mat-khau-moi',
+          }),
+          ...Array.from({ length: 3 }, () => client.login()),
+        ]);
+        expect(change.status).toBe(200);
+        for (const login of logins.filter(({ status }) => status === 200)) {
+          await refresh(client, (login.body as Session).refreshToken).expect(401);
+        }
+        // Would never end if the old session were still alive.
+        await refreshing;
+        await refresh(client, (change.body as Session).refreshToken).expect(200);
+      };
+      for (let round = 0; round < 4; round++) {
+        await Promise.all(Array.from({ length: 4 }, attempt));
+      }
+    });
+
     it('rotates the refresh token and ends the session when an old one is reused', async () => {
       const client = await signUp(app);
-      const refresh = (refreshToken: string) =>
-        client.send('post', '/auth/refresh', { refreshToken });
-      const next = (await refresh(client.session.refreshToken).expect(200)).body as Session;
-      expect(next.refreshToken).not.toBe(client.session.refreshToken);
+      const { refreshToken } = client.session;
+      const next = (await refresh(client, refreshToken).expect(200)).body as Session;
+      expect(next.refreshToken).not.toBe(refreshToken);
 
-      await refresh(client.session.refreshToken).expect(401);
-      await refresh(next.refreshToken).expect(401);
+      await refresh(client, refreshToken).expect(401);
+      await refresh(client, next.refreshToken).expect(401);
     });
 
     it('ends the session on logout', async () => {

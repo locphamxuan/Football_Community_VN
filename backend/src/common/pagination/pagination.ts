@@ -3,8 +3,8 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, Max, Min } from 'class-validator';
 
 const SORT_ORDERS = ['asc', 'desc'] as const;
-/** Keeps the number of skipped rows within what Postgres accepts. */
-const MAX_PAGE = 10_000;
+/** Keeps the row offset inside the range of a database integer. */
+const MAX_PAGE = 100_000;
 
 /** Every list that can grow takes these, plus its own `sortBy`. */
 export class PageQuery {

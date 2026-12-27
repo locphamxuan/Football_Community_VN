@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsUUID,
+  Max,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -16,10 +17,12 @@ import { SearchText } from '../../common/pagination/filters.js';
 import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import { IsDay, IsInstant } from '../../common/validation/field.decorators.js';
 import { PITCH_TYPES } from '../venues/pitches.dto.js';
-import { PriceRuleDto } from '../venues/prices.dto.js';
+import { MAX_PRICE, PriceRuleDto } from '../venues/prices.dto.js';
 import { DURATIONS, LocationDto, OpeningHoursDto } from '../venues/venues.dto.js';
 
 const VENUE_SORTS = ['distance', 'name', 'price'] as const;
+const PRICE_FILTER =
+  'VND per hour. With a time: the average price of that match. Without: any price of the venue';
 
 export class SearchVenuesQuery extends PageQuery {
   @ApiPropertyOptional({
@@ -55,18 +58,20 @@ export class SearchVenuesQuery extends PageQuery {
   @IsIn(PITCH_TYPES)
   pitchType?: number;
 
-  @ApiPropertyOptional({ description: 'VND per hour' })
+  @ApiPropertyOptional({ description: PRICE_FILTER })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   minPrice?: number;
 
-  @ApiPropertyOptional({ description: 'VND per hour' })
+  @ApiPropertyOptional({ description: PRICE_FILTER })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   maxPrice?: number;
 
   /** Needed together with `duration`. The result then says whether each venue is free. */

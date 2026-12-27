@@ -104,6 +104,7 @@ describe('CS-12 owner booking list', () => {
     expect(await names({ pitchId: pitches.second })).toEqual(['Chị Hoa']);
     // Early and late matches both belong to the Vietnamese day.
     expect(await names({ from: day(2), to: day(2) })).toEqual(['Anh Đức', 'Chị Hoa']);
+    expect(await names({ from: '1900-01-01', to: '9999-12-31' })).toHaveLength(4);
     expect(await names({ from: day(3) })).toEqual(['Anh Tú', 'Anh Nam_1']);
     expect(await names({ from: day(3), status: 'BOOKED', q: 'anh' })).toEqual(['Anh Nam_1']);
   });

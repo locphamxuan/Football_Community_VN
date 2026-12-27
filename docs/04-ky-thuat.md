@@ -283,7 +283,7 @@ Máy chủ lọc, sắp xếp và chia trang, giao diện chỉ gửi yêu cầu
 
 | Gửi lên | Ý nghĩa | Mặc định |
 | --- | --- | --- |
-| `page` | Trang cần lấy, từ 1 đến 10.000 | 1 |
+| `page` | Trang cần lấy, từ 1 đến 100.000 | 1 |
 | `pageSize` | Số dòng mỗi trang, từ 1 đến 100 | 20 |
 | `sortBy` | Sắp xếp theo cột nào, mỗi API có danh sách riêng | Xem bảng dưới |
 | `sortOrder` | `asc` là tăng dần, `desc` là giảm dần | `asc` |
@@ -322,7 +322,7 @@ Không chia trang các danh sách ngắn và luôn cần hiện đủ: khu vực
 - Số tài khoản ngân hàng được mã hóa khi lưu, khi hiển thị chỉ hiện 4 số cuối.
 - Tài khoản Admin đầu tiên tạo bằng lệnh `seed:admin`, không có API đăng ký Admin.
 - Tài khoản mẫu có mật khẩu công khai, nên lệnh `seed:sample` chỉ chạy khi `NODE_ENV=development`.
-- Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên.
+- Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên. Mọi thao tác gia hạn hay hủy phiên phải khóa dòng `users` bằng `FOR UPDATE` trước, để không sót mã mới tạo cùng lúc.
 - Khóa bí mật chỉ nằm trong biến môi trường, không đưa vào git.
 
 ## Docker và biến môi trường

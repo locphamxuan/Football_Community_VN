@@ -40,14 +40,15 @@ export class OtpService {
     this.key = Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64');
   }
 
-  async assertCanSend(phone: string, ip: string): Promise<void> {
+  /** Counts every request, also refused ones, so nobody can test many phone numbers. */
+  async assertIpCanAsk(ip: string): Promise<void> {
     await this.limit(`otp-limit:ip:${ip}`, HOUR_SECONDS, MAX_PER_IP_PER_HOUR);
-    await this.limit(`otp-limit:resend:${phone}`, RESEND_SECONDS, 1);
-    await this.limit(`otp-limit:phone:${phone}`, HOUR_SECONDS, MAX_PER_PHONE_PER_HOUR);
   }
 
-  /** A new code replaces the previous one for the same purpose. */
+  /** A new code replaces the previous one for the same purpose. Only sent codes count. */
   async send(phone: string, purpose: OtpPurpose): Promise<void> {
+    await this.limit(`otp-limit:resend:${phone}`, RESEND_SECONDS, 1);
+    await this.limit(`otp-limit:phone:${phone}`, HOUR_SECONDS, MAX_PER_PHONE_PER_HOUR);
     const code = randomInt(1_000_000).toString().padStart(6, '0');
     const key = this.redisKey(phone, purpose);
     await this.redis.client

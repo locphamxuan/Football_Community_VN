@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
-import { PageQuery } from '../../common/pagination/pagination.js';
+import { IsEnum, IsIn, IsOptional } from 'class-validator';
+import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import { IsTrimmedText } from '../../common/validation/field.decorators.js';
 import { MapsStatus, OwnerRequestStatus } from '../../generated/prisma/enums.js';
 
@@ -38,7 +38,17 @@ export class OwnerRequestResponse {
   createdAt!: Date;
 }
 
+const OWNER_REQUEST_SORTS = ['createdAt', 'status'] as const;
+
 export class ListOwnerRequestsQuery extends PageQuery {
+  @ApiPropertyOptional({
+    enum: OWNER_REQUEST_SORTS,
+    default: 'createdAt',
+    description: '`status` goes PENDING, APPROVED, REJECTED, then oldest first',
+  })
+  @IsIn(OWNER_REQUEST_SORTS)
+  sortBy: (typeof OWNER_REQUEST_SORTS)[number] = 'createdAt';
+
   @ApiPropertyOptional({ enum: OwnerRequestStatus })
   @IsOptional()
   @IsEnum(OwnerRequestStatus)
@@ -77,12 +87,9 @@ export class AdminOwnerRequestResponse {
   createdAt!: Date;
 }
 
-export class AdminOwnerRequestPage {
+export class AdminOwnerRequestPage extends PageInfo {
   @ApiProperty({ type: [AdminOwnerRequestResponse] })
   items!: AdminOwnerRequestResponse[];
-
-  @ApiProperty()
-  total!: number;
 }
 
 class MapsPlaceResponse {

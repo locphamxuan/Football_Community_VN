@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -329,6 +330,57 @@ describe('schedule', () => {
           { id: await venueId(far), distanceMeters: 1112 },
         ],
       });
+    });
+
+    it('sorts by price, name and distance, and pages through the result', async () => {
+      // No other venue has prices in this range, so the whole result is known.
+      const base = randomInt(1_000, 90_000) * 1_000;
+      const onlyThese = { minPrice: base, maxPrice: base + 2_000 };
+      const add = async (name: string, pricePerHour: number, lat: number) => {
+        const owner = await signUpVisibleOwner(app, admin, { lat, lng: 100 });
+        await owner.send('patch', '/owner/venue', { name }).expect(200);
+        const rules = pricesFor(5).map((rule) => ({ ...rule, pricePerHour }));
+        await owner.send('put', '/owner/prices', { rules }).expect(200);
+      };
+      await add('Sân Ê', base + 1_000, 10);
+      await add('Sân Đ', base + 2_000, 12);
+      await add('Sân Z', base, 11);
+      const names = async (query: object) => {
+        const res = await search({ ...onlyThese, ...query }).expect(200);
+        return (res.body as { items: { name: string }[] }).items.map(({ name }) => name);
+      };
+
+      expect(await names({})).toEqual(['Sân Đ', 'Sân Ê', 'Sân Z']);
+      expect(await names({ sortBy: 'name', sortOrder: 'desc' })).toEqual([
+        'Sân Z',
+        'Sân Ê',
+        'Sân Đ',
+      ]);
+      expect(await names({ sortBy: 'price' })).toEqual(['Sân Z', 'Sân Ê', 'Sân Đ']);
+      const location = { lat: 10, lng: 100 };
+      expect(await names(location)).toEqual(['Sân Ê', 'Sân Z', 'Sân Đ']);
+      expect(await names({ ...location, sortOrder: 'desc' })).toEqual(['Sân Đ', 'Sân Z', 'Sân Ê']);
+      expect(await names({ ...location, sortBy: 'price', sortOrder: 'desc' })).toEqual([
+        'Sân Đ',
+        'Sân Ê',
+        'Sân Z',
+      ]);
+
+      const paged = { ...onlyThese, pageSize: 2 };
+      const last = await search({ ...paged, page: 2 }).expect(200);
+      expect(last.body).toMatchObject({
+        items: [{ name: 'Sân Z' }],
+        total: 3,
+        page: 2,
+        pageSize: 2,
+        totalPages: 2,
+      });
+      const past = await search({ ...paged, page: 9 }).expect(200);
+      expect(past.body).toMatchObject({ items: [], total: 3, totalPages: 2 });
+
+      const noLocation = await search({ sortBy: 'distance' }).expect(400);
+      expect(noLocation.body).toMatchObject({ code: 'LOCATION_REQUIRED' });
+      await search({ sortBy: 'id; DROP TABLE venues' }).expect(400);
     });
 
     it('filters by area, pitch type and price without a location', async () => {

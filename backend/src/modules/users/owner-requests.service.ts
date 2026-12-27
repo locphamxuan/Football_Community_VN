@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
-import type { Page } from '../../common/pagination/pagination.js';
+import { type Page, toPage } from '../../common/pagination/pagination.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { OwnerRequest, Prisma } from '../../generated/prisma/client.js';
 import { MapsStatus, OwnerRequestStatus, Role } from '../../generated/prisma/enums.js';
@@ -75,13 +75,17 @@ export class OwnerRequestsService {
       this.prisma.ownerRequest.findMany({
         where,
         include: WITH_REQUESTER,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ [query.sortBy]: query.sortOrder }, { createdAt: 'asc' }, { id: 'asc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
       this.prisma.ownerRequest.count({ where }),
     ]);
-    return { items: requests.map((request) => this.toAdminResponse(request)), total };
+    return toPage(
+      requests.map((request) => this.toAdminResponse(request)),
+      total,
+      query,
+    );
   }
 
   async getDetail(id: string): Promise<AdminOwnerRequestDetail> {

@@ -12,13 +12,24 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { PageQuery } from '../../common/pagination/pagination.js';
+import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import { IsDay, IsInstant } from '../../common/validation/field.decorators.js';
 import { PITCH_TYPES } from '../venues/pitches.dto.js';
 import { PriceRuleDto } from '../venues/prices.dto.js';
 import { DURATIONS, LocationDto, OpeningHoursDto } from '../venues/venues.dto.js';
 
+const VENUE_SORTS = ['distance', 'name', 'price'] as const;
+
 export class SearchVenuesQuery extends PageQuery {
+  @ApiPropertyOptional({
+    enum: VENUE_SORTS,
+    description:
+      '`price` is the lowest price per hour. `distance` needs `lat` and `lng`, and is then the default; otherwise the default is `name`.',
+  })
+  @IsOptional()
+  @IsIn(VENUE_SORTS)
+  sortBy?: (typeof VENUE_SORTS)[number];
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -72,7 +83,7 @@ export class SearchVenuesQuery extends PageQuery {
   @IsBoolean()
   availableOnly = false;
 
-  @ApiPropertyOptional({ description: 'Together with `lng`: sorts by distance' })
+  @ApiPropertyOptional({ description: 'Together with `lng`: gives the distance to each venue' })
   @ValidateIf(({ lat, lng }: SearchVenuesQuery) => isGiven(lat) || isGiven(lng))
   @Type(() => Number)
   @IsNumber()
@@ -121,12 +132,9 @@ export class VenueSummary {
   isAvailable!: boolean | null;
 }
 
-export class VenueSummaryPage {
+export class VenueSummaryPage extends PageInfo {
   @ApiProperty({ type: [VenueSummary] })
   items!: VenueSummary[];
-
-  @ApiProperty()
-  total!: number;
 }
 
 class PitchCount {

@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
-import type { Page } from '../../common/pagination/pagination.js';
+import { type Page, toPage } from '../../common/pagination/pagination.js';
 import {
   DAY_MINUTES,
   MINUTE_MS,
@@ -43,7 +43,7 @@ export class SearchService {
     private readonly config: SystemConfigService,
   ) {}
 
-  /** SB-01 to SB-03. Filters, sorts and pages in one query, so the total is always right. */
+  /** SB-01 to SB-03. Filters, sorts and pages in the database. */
   async search(query: SearchVenuesQuery): Promise<Page<VenueSummary>> {
     const { startAt, duration } = query;
     let available = Prisma.sql`NULL::boolean`;
@@ -66,19 +66,26 @@ export class SearchService {
       );
     }
 
-    const found = await this.prisma.$queryRaw<FoundVenue[]>`
+    const order = this.orderSql(query);
+    const find = (limit: number, offset: number) => this.prisma.$queryRaw<FoundVenue[]>`
       SELECT id, distance, is_available AS "isAvailable", count(*) OVER ()::int AS total
       FROM (
-        SELECT v.id, v.name, ${this.distanceSql(query)} AS distance, ${available} AS is_available
+        SELECT v.id, v.name COLLATE "vi-x-icu" AS name, ${available} AS is_available,
+          ${this.distanceSql(query)} AS distance,
+          (SELECT min(r.price_per_hour) FROM price_rules r WHERE r.venue_id = v.id) AS price
         FROM venues v
         JOIN wards w ON w.id = v.ward_id
         JOIN areas a ON a.id = w.area_id
         WHERE ${Prisma.join(this.filters(query), ' AND ')}
       ) candidate
       ${query.availableOnly ? Prisma.sql`WHERE is_available` : Prisma.empty}
-      ORDER BY distance NULLS LAST, name, id
-      LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}`;
-    return { items: await this.toSummaries(found), total: found[0]?.total ?? 0 };
+      ORDER BY ${order}, name, id
+      LIMIT ${limit} OFFSET ${offset}`;
+
+    const found = await find(query.pageSize, (query.page - 1) * query.pageSize);
+    // A page past the end has no row to read the total from.
+    const [first] = found.length === 0 && query.page > 1 ? await find(1, 0) : found;
+    return toPage(await this.toSummaries(found), first?.total ?? 0, query);
   }
 
   /** SB-04. */
@@ -152,6 +159,19 @@ export class SearchService {
       startAt: new Date(now + minLead * MINUTE_MS),
       endAt: new Date(now + maxDays * DAY_MINUTES * MINUTE_MS),
     };
+  }
+
+  private orderSql({ sortBy, sortOrder, lat }: SearchVenuesQuery): Prisma.Sql {
+    if (sortBy === 'distance' && lat === undefined) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'LOCATION_REQUIRED',
+        'Hãy cho biết vị trí của bạn để sắp xếp theo khoảng cách',
+      );
+    }
+    const column = sortBy ?? (lat === undefined ? 'name' : 'distance');
+    // Both parts come from fixed lists, never from free text.
+    return Prisma.raw(`${column} ${sortOrder}`);
   }
 
   private filters(query: SearchVenuesQuery): Prisma.Sql[] {

@@ -115,5 +115,29 @@ describe('owner requests', () => {
     expect(page.total).toBeGreaterThanOrEqual(1);
     await client.send('get', url).expect(403);
     await admin.send('get', '/admin/owner-requests?pageSize=1000').expect(400);
+    await admin.send('get', '/admin/owner-requests?page=99999999999999').expect(400);
+  });
+
+  it('sorts requests both ways and rejects unknown sorting', async () => {
+    const older = await submit(await signUp(app), newVenue());
+    const newer = await submit(await signUp(app), newVenue());
+    await approve(older).expect(204);
+    interface List {
+      items: { id: string; status: string; createdAt: string }[];
+    }
+    const list = async (query: string) =>
+      ((await admin.send('get', `/admin/owner-requests?${query}`).expect(200)).body as List).items;
+
+    const latest = await list('sortBy=createdAt&sortOrder=desc&pageSize=100');
+    const times = latest.map(({ createdAt }) => createdAt);
+    expect(times).toEqual([...times].sort().reverse());
+    const position = (id: string) => latest.findIndex((request) => request.id === id);
+    expect(position(newer)).toBeGreaterThanOrEqual(0);
+    expect(position(newer)).toBeLessThan(position(older));
+
+    expect((await list('sortBy=status&pageSize=1'))[0]?.status).toBe('PENDING');
+    expect((await list('sortBy=status&sortOrder=desc&pageSize=1'))[0]?.status).not.toBe('PENDING');
+    await admin.send('get', '/admin/owner-requests?sortBy=passwordHash').expect(400);
+    await admin.send('get', '/admin/owner-requests?sortOrder=down').expect(400);
   });
 });

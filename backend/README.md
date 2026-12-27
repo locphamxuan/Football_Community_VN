@@ -10,6 +10,10 @@ docker compose up --build
 
 Không cần khóa thật nào. API ở <http://localhost:3000>, tài liệu API ở `/docs`, kiểm tra tình trạng ở `/health`. Postgres mở ở cổng 5433 và Redis ở cổng 6380 để không đụng dịch vụ khác trên máy.
 
+## Đọc danh sách API
+
+Mở <http://localhost:3000/docs> (Swagger). Muốn gọi thử API có ổ khóa: gọi `POST /api/v1/auth/login`, chép `accessToken`, bấm **Authorize** rồi dán vào. File OpenAPI nằm ở `/docs-json`.
+
 ## Chạy trực tiếp trên máy
 
 Cần Node.js 24 và Docker.

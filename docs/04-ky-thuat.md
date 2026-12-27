@@ -266,6 +266,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `GET /chat/rooms`, `GET /chat/rooms/{id}/messages` | U, O | CH-01 đến CH-05 |
 | `GET /notifications`, `POST /notifications/read`, `POST /push-subscriptions` | U, O | TB |
 | `/owner/venue`, `/owner/pitches`, `/owner/prices`, `/owner/deposit-settings`; `/owner/venue` có thêm `/hours`, `/images`, `/visibility` | O | CS-01 đến CS-05, CS-11 |
+| `GET /owner/bookings` | O | CS-12 |
 | `GET /owner/calendar`, `POST /owner/walk-ins`, `/owner/blocks` | O | CS-06 đến CS-08 |
 | `POST /owner/bookings/{id}/move`, `/cancel`, `/complete`, `/no-show` | O | DS-05 đến DS-07 |
 | `GET /owner/deposits`, `GET /owner/revenue` | O | DS-09, DT-01 đến DT-03 |
@@ -276,7 +277,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `POST /webhooks/payos` | payOS | QT-15, QT-16 |
 | `GET /health` | Nội bộ | Kiểm tra Postgres và Redis |
 
-### Danh sách: phân trang và sắp xếp
+### Danh sách: phân trang, sắp xếp và lọc
 
 Máy chủ lọc, sắp xếp và chia trang, giao diện chỉ gửi yêu cầu và hiện kết quả. Mọi danh sách có thể dài ra theo thời gian đều dùng chung cách gọi này:
 
@@ -291,8 +292,21 @@ Trả về `{ items, total, page, pageSize, totalPages }`: `total` là tổng s�
 
 | API | `sortBy` | Mặc định |
 | --- | --- | --- |
+| `GET /owner/bookings` | `startAt` (giờ đá), `createdAt` (lúc đặt), `totalAmount` | `startAt` |
 | `GET /venues` | `distance` (cần `lat`, `lng`), `name`, `price` (giá thấp nhất mỗi giờ) | `distance` khi có vị trí, không thì `name` |
 | `GET /admin/owner-requests` | `createdAt`, `status` (Chờ, Đã cấp, Từ chối) | `createdAt` |
+
+Bộ lọc của từng API. Gửi nhiều bộ lọc thì kết quả phải khớp tất cả:
+
+| API | Bộ lọc |
+| --- | --- |
+| `GET /venues` | `q` (tên, địa chỉ), `provinceId`, `areaId`, `wardId`, `pitchType`, `minPrice`, `maxPrice`, `startAt` cùng `duration`, `availableOnly` |
+| `GET /owner/bookings` | `q` (mã, tên, số điện thoại), `status`, `source`, `pitchId`, `from`, `to` (ngày đá) |
+| `GET /admin/owner-requests` | `q` (tên sân, địa chỉ, tên và số người gửi), `status`, `mapsStatus`, `from`, `to` (ngày gửi) |
+
+- `q` là ô tìm kiếm, khớp một phần và không phân biệt chữ hoa, chữ thường.
+- `status`, `source`, `mapsStatus` chọn được nhiều giá trị: `status=BOOKED,CANCELLED`.
+- `from`, `to` là ngày theo giờ Việt Nam, dạng `2027-01-31`, tính cả hai ngày đó; gửi một trong hai cũng được.
 
 Các danh sách sẽ làm ở bước sau (lịch đặt của tôi, theo dõi cọc, tiền lệch, khiếu nại, thông báo, đội) cũng phải dùng cách này. Riêng tin nhắn chat lấy tiếp theo tin cuối cùng, vì tin mới đến liên tục sẽ làm lệch số trang.
 

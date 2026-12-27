@@ -3,43 +3,26 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MapsClient } from '../../src/integrations/maps/maps.client.js';
 import { type Client, signInAdmin, signUp, signUpOwner } from './client.js';
+import {
+  ACCOUNT,
+  addPitch,
+  DAYS,
+  DEPOSIT,
+  HOURS,
+  PNG,
+  pricesFor,
+  setVisible,
+  signUpVisibleOwner,
+} from './venue-setup.js';
 import { createApp } from './create-app.js';
-
-const PNG = Buffer.from('89504e470d0a1a0a0000', 'hex');
-const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-const ACCOUNT = '0123456789';
-const DEPOSIT = {
-  depositPercent: 30,
-  cancelBeforeHours: 24,
-  bankBin: '970436',
-  bankAccountNumber: ACCOUNT,
-  bankAccountName: 'NGUYEN VAN A',
-};
-const HOURS = DAYS.map((weekday) => ({ weekday, openTime: '06:00', closeTime: '22:00' }));
-const pricesFor = (pitchType: number, days = DAYS) =>
-  days.map((day) => ({
-    pitchType,
-    day,
-    startTime: '06:00',
-    endTime: '22:00',
-    pricePerHour: 300_000,
-  }));
-
-interface Pitch {
-  id: string;
-  name: string;
-  componentIds: string[];
-}
 
 describe('venues', () => {
   let app: NestExpressApplication;
   let admin: Client;
-  let wardId: string;
 
   beforeAll(async () => {
     app = await createApp();
     admin = await signInAdmin(app);
-    wardId = (await app.get(PrismaService).ward.findFirstOrThrow()).id;
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -50,38 +33,7 @@ describe('venues', () => {
 
   const newOwner = () => signUpOwner(app, admin);
 
-  async function addPitch(
-    owner: Client,
-    pitch: { name: string; type: number; componentIds?: string[] },
-  ): Promise<Pitch> {
-    const res = await owner.send('post', '/owner/pitches', pitch).expect(201);
-    const created = (res.body as Pitch[]).find(({ name }) => name === pitch.name);
-    if (!created) throw new Error('Pitch was not created');
-    return created;
-  }
-
-  const setVisible = (owner: Client, isVisible = true) =>
-    owner.send('put', '/owner/venue/visibility', { isVisible });
-
-  async function newVisibleOwner(): Promise<Client> {
-    const owner = await newOwner();
-    await owner
-      .send('patch', '/owner/venue', {
-        businessName: 'Hộ kinh doanh A',
-        contactPhone: '028 3812 3456',
-        wardId,
-        location: { lat: 10.77, lng: 106.7 },
-        allowedDurations: [90, 60],
-      })
-      .expect(200);
-    await owner.send('post', '/owner/venue/images').attach('file', PNG, 'a.png').expect(201);
-    await owner.send('put', '/owner/venue/hours', { hours: HOURS }).expect(200);
-    await addPitch(owner, { name: 'Sân 1', type: 5 });
-    await owner.send('put', '/owner/prices', { rules: pricesFor(5) }).expect(200);
-    await owner.send('put', '/owner/deposit-settings', DEPOSIT).expect(200);
-    await setVisible(owner).expect(200);
-    return owner;
-  }
+  const newVisibleOwner = () => signUpVisibleOwner(app, admin);
 
   describe('visibility', () => {
     it('names every missing item and stays hidden', async () => {

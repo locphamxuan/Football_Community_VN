@@ -19,10 +19,19 @@ describe('profile', () => {
 
   it('lists the areas of the launch city to guests, in order', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/areas').expect(200);
-    expect(res.body).toHaveLength(22);
-    expect((res.body as object[])[0]).toMatchObject({
+    const areas = res.body as { wards: { name: string }[] }[];
+    expect(areas).toHaveLength(38);
+    expect(areas.flatMap(({ wards }) => wards)).toHaveLength(168);
+    expect(areas.every(({ wards }) => wards.length > 0)).toBe(true);
+    expect(areas[0]).toMatchObject({
       name: 'Quận 1',
       province: 'TP. Hồ Chí Minh',
+      wards: [
+        { name: 'Phường Bến Thành' },
+        { name: 'Phường Cầu Ông Lãnh' },
+        { name: 'Phường Sài Gòn' },
+        { name: 'Phường Tân Định' },
+      ],
     });
   });
 

@@ -1,16 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../../src/database/prisma.service.js';
-import { type Client, signInAdmin, signUp } from './client.js';
+import { type Client, newVenue, signInAdmin, signUp } from './client.js';
 import { createApp } from './create-app.js';
 
 const MISSING = { venueName: 'Sân không tồn tại', address: '1 Lê Lợi, Quận 1' };
 const verifyNote = 'Đã gọi số trên Google Maps, đúng chủ sân';
-let venueNumber = 0;
-const newVenue = () => ({
-  venueName: `Sân ${String(Date.now())}-${String(venueNumber++)}`,
-  address: '1 Lê Lợi, Quận 1',
-});
 
 describe('owner requests', () => {
   let app: NestExpressApplication;
@@ -64,6 +59,8 @@ describe('owner requests', () => {
     // The access token issued before the change follows the new role at once.
     const me = await client.send('get', '/me').expect(200);
     expect(me.body).toMatchObject({ role: 'OWNER' });
+    const created = await client.send('get', '/owner/venue').expect(200);
+    expect(created.body).toMatchObject({ name: venue.venueName, isVisible: false });
     await client.send('post', '/me/owner-request', newVenue()).expect(403);
     const mine = await client.send('get', '/me/owner-request').expect(200);
     expect(mine.body).toMatchObject({ status: 'APPROVED', rejectReason: null });

@@ -79,6 +79,24 @@ export async function signUp(app: NestExpressApplication): Promise<Client & { se
   return Object.assign(client, { session });
 }
 
+let venueNumber = 0;
+/** A venue no other test uses, because one place belongs to one owner. */
+export const newVenue = () => ({
+  venueName: `Sân ${String(Date.now())}-${String(venueNumber++)}`,
+  address: '1 Lê Lợi, Quận 1',
+});
+
+/** Signs up a player and has an admin turn the account into an owner. */
+export async function signUpOwner(app: NestExpressApplication, admin: Client): Promise<Client> {
+  const owner = await signUp(app);
+  const res = await owner.send('post', '/me/owner-request', newVenue()).expect(201);
+  const { id } = res.body as { id: string };
+  await admin
+    .send('post', `/admin/owner-requests/${id}/approve`, { verifyNote: 'Đúng chủ sân' })
+    .expect(204);
+  return owner;
+}
+
 export async function signInAdmin(app: NestExpressApplication): Promise<Client> {
   const client = new Client(app);
   await app.get(UsersService).createAdmin(client.e164, PASSWORD);

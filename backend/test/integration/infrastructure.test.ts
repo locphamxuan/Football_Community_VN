@@ -51,9 +51,15 @@ describe('infrastructure', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('serves the OpenAPI document', async () => {
-    const res = await request(app.getHttpServer()).get('/docs-json');
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty(['paths', '/health']);
+  it('documents every endpoint in OpenAPI', async () => {
+    const res = await request(app.getHttpServer()).get('/docs-json').expect(200);
+    const { paths } = res.body as { paths: Record<string, Record<string, { summary?: string }>> };
+    const undocumented = Object.entries(paths).flatMap(([path, methods]) =>
+      Object.entries(methods)
+        .filter(([, operation]) => !operation.summary)
+        .map(([method]) => `${method} ${path}`),
+    );
+    expect(Object.keys(paths)).toContain('/api/v1/owner/venue');
+    expect(undocumented).toEqual([]);
   });
 });

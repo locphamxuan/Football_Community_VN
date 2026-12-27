@@ -242,17 +242,23 @@ model VenueDepositSettings {
 }
 
 model Pitch {
-  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  venueId    String           @map("venue_id") @db.Uuid
-  name       String
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId      String           @map("venue_id") @db.Uuid
+  name         String
   /// Players per side: 5, 7 or 11.
-  type       Int
-  status     PitchStatus      @default(ACTIVE)
-  isCombined Boolean          @default(false) @map("is_combined")
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  venue      Venue            @relation(fields: [venueId], references: [id])
-  components PitchComponent[] @relation("combined")
-  partOf     PitchComponent[] @relation("component")
+  type         Int
+  status       PitchStatus      @default(ACTIVE)
+  isCombined   Boolean          @default(false) @map("is_combined")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  venue        Venue            @relation(fields: [venueId], references: [id])
+  components   PitchComponent[] @relation("combined")
+  partOf       PitchComponent[] @relation("component")
+  bookings     Booking[]
+  blocks       PitchBlock[]
+  /// Time taken on this pitch as physical space.
+  occupancies  Occupancy[]      @relation("unit")
+  /// Time booked or blocked under the name of this pitch.
+  reservations Occupancy[]      @relation("reserved")
 
   @@unique([venueId, name])
   @@map("pitches")
@@ -289,4 +295,76 @@ model Holiday {
   name String
 
   @@map("holidays")
+}
+
+enum BookingSource {
+  WEB
+  WALK_IN
+}
+
+enum BookingStatus {
+  PENDING_DEPOSIT
+  BOOKED
+  COMPLETED
+  NO_SHOW
+  EXPIRED
+  CANCELLED
+}
+
+model Booking {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Short code people can read out loud.
+  code          String        @unique
+  pitchId       String        @map("pitch_id") @db.Uuid
+  source        BookingSource
+  status        BookingStatus
+  customerName  String        @map("customer_name")
+  customerPhone String?       @map("customer_phone")
+  startAt       DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt         DateTime      @map("end_at") @db.Timestamptz(3)
+  /// VND, copied from the price table when the booking is made (QT-07).
+  totalAmount   Int           @map("total_amount")
+  cancelReason  String?       @map("cancel_reason")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pitch         Pitch         @relation(fields: [pitchId], references: [id], onDelete: Restrict)
+  occupancies   Occupancy[]
+
+  @@index([pitchId, startAt])
+  @@map("bookings")
+}
+
+model PitchBlock {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pitchId     String      @map("pitch_id") @db.Uuid
+  startAt     DateTime    @map("start_at") @db.Timestamptz(3)
+  endAt       DateTime    @map("end_at") @db.Timestamptz(3)
+  reason      String
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  pitch       Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  occupancies Occupancy[]
+
+  @@index([pitchId, startAt])
+  @@map("pitch_blocks")
+}
+
+/// One row per physical pitch. An exclusion constraint in SQL forbids overlaps (QT-01).
+model Occupancy {
+  id          String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  unitPitchId String                   @map("unit_pitch_id") @db.Uuid
+  /// The pitch that was booked or blocked. Differs from the unit for a combined pitch.
+  pitchId     String                   @map("pitch_id") @db.Uuid
+  during      Unsupported("tstzrange")
+  bookingId   String?                  @map("booking_id") @db.Uuid
+  blockId     String?                  @map("block_id") @db.Uuid
+  active      Boolean                  @default(true)
+  unit        Pitch                    @relation("unit", fields: [unitPitchId], references: [id], onDelete: Cascade)
+  pitch       Pitch                    @relation("reserved", fields: [pitchId], references: [id], onDelete: Cascade)
+  booking     Booking?                 @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  block       PitchBlock?              @relation(fields: [blockId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([blockId])
+  @@index([pitchId])
+  @@map("occupancies")
 }

@@ -5,6 +5,8 @@ import type { Env } from '../config/env.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 
 const CONNECT_TIMEOUT_MS = 5_000;
+/** Many people may want the same slot at once, so requests queue instead of failing early. */
+const TRANSACTION_WAIT_MS = 10_000;
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnApplicationShutdown {
@@ -14,6 +16,7 @@ export class PrismaService extends PrismaClient implements OnApplicationShutdown
         connectionString: env.DATABASE_URL,
         connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
       }),
+      transactionOptions: { maxWait: TRANSACTION_WAIT_MS, timeout: TRANSACTION_WAIT_MS },
     });
   }
 

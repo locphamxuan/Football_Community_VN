@@ -19,15 +19,19 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
+import type { Page } from '../../common/pagination/pagination.js';
 import { Role } from '../../generated/prisma/enums.js';
 import {
   BlockResponse,
+  BookingPage,
   BookingResponse,
   CalendarQuery,
   CalendarResponse,
   CancelBookingDto,
   CreateBlockDto,
   CreateWalkInDto,
+  ListBookingsQuery,
+  type ListedBooking,
 } from './bookings.dto.js';
 import { BookingsService } from './bookings.service.js';
 
@@ -46,6 +50,16 @@ export class OwnerScheduleController {
     @Query() query: CalendarQuery,
   ): Promise<CalendarResponse> {
     return this.bookings.getCalendar(id, query);
+  }
+
+  @Get('bookings')
+  @ApiOperation({ summary: 'Danh sách lượt đặt, lọc theo ngày, sân con, trạng thái, nguồn' })
+  @ApiOkResponse({ type: BookingPage })
+  listBookings(
+    @CurrentUser() { id }: AuthUser,
+    @Query() query: ListBookingsQuery,
+  ): Promise<Page<ListedBooking>> {
+    return this.bookings.list(id, query);
   }
 
   @Post('walk-ins')

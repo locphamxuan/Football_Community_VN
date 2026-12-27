@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { AnyOf, OptionalDay, SearchText } from '../../common/pagination/filters.js';
+import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import {
   IsContactPhone,
   IsDay,
@@ -88,6 +90,54 @@ export class BookingResponse {
 
   @ApiProperty({ description: 'VND' })
   totalAmount!: number;
+}
+
+const BOOKING_SORTS = ['startAt', 'createdAt', 'totalAmount'] as const;
+
+export class ListBookingsQuery extends PageQuery {
+  @ApiPropertyOptional({
+    enum: BOOKING_SORTS,
+    default: 'startAt',
+    description: '`startAt` is the match time, `createdAt` is when the booking was made',
+  })
+  @IsIn(BOOKING_SORTS)
+  sortBy: (typeof BOOKING_SORTS)[number] = 'startAt';
+
+  @SearchText('Booking code, customer name or phone')
+  q?: string;
+
+  @AnyOf(BookingStatus)
+  status?: BookingStatus[];
+
+  @AnyOf(BookingSource)
+  source?: BookingSource[];
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  pitchId?: string;
+
+  @OptionalDay('First match day')
+  from?: string;
+
+  @OptionalDay('Last match day, included')
+  to?: string;
+}
+
+export class ListedBooking extends BookingResponse {
+  @ApiProperty()
+  pitchName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  cancelReason!: string | null;
+
+  @ApiProperty()
+  createdAt!: Date;
+}
+
+export class BookingPage extends PageInfo {
+  @ApiProperty({ type: [ListedBooking] })
+  items!: ListedBooking[];
 }
 
 export class BlockResponse {

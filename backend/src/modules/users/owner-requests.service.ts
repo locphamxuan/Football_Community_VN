@@ -6,6 +6,7 @@ import type { OwnerRequest, Prisma } from '../../generated/prisma/client.js';
 import { MapsStatus, OwnerRequestStatus, Role } from '../../generated/prisma/enums.js';
 import { MapsClient } from '../../integrations/maps/maps.client.js';
 import { AuditService } from '../audit/audit.service.js';
+import { VenuesService } from '../venues/venues.service.js';
 import type {
   AdminOwnerRequestDetail,
   AdminOwnerRequestResponse,
@@ -27,6 +28,7 @@ export class OwnerRequestsService {
     private readonly prisma: PrismaService,
     private readonly maps: MapsClient,
     private readonly audit: AuditService,
+    private readonly venues: VenuesService,
   ) {}
 
   /** Submitting again while the venue is missing from Google Maps re-checks the same request. */
@@ -99,7 +101,7 @@ export class OwnerRequestsService {
     });
   }
 
-  /** Turns the account into an owner for good (AD-01). */
+  /** Turns the account into an owner for good and creates its only venue (AD-01, CS-02). */
   async approve(adminId: string, id: string, verifyNote: string): Promise<void> {
     await this.decide(adminId, id, 'APPROVED', verifyNote, async (tx, request) => {
       if (!request.googlePlaceId) {
@@ -111,6 +113,12 @@ export class OwnerRequestsService {
       }
       await this.assertPlaceIsFree(tx, request.googlePlaceId);
       await tx.user.update({ where: { id: request.userId }, data: { role: Role.OWNER } });
+      await this.venues.createForOwner(tx, {
+        ownerId: request.userId,
+        name: request.venueName,
+        address: request.address,
+        googlePlaceId: request.googlePlaceId,
+      });
     });
   }
 

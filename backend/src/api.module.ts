@@ -6,10 +6,21 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AreasController } from './modules/areas/areas.controller.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { SystemConfigModule } from './modules/system-config/system-config.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { VenuesModule } from './modules/venues/venues.module.js';
 
 @Module({
-  imports: [CoreModule, IntegrationsModule, AuditModule, AuthModule, UsersModule, AdminModule],
+  imports: [
+    CoreModule,
+    IntegrationsModule,
+    AuditModule,
+    SystemConfigModule,
+    AuthModule,
+    UsersModule,
+    AdminModule,
+    VenuesModule,
+  ],
   controllers: [HealthController, AreasController],
 })
 export class ApiModule {}

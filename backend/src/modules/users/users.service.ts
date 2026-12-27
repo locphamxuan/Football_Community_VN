@@ -1,16 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
+import type { Image } from '../../common/files/image-upload.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../database/prisma-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { Prisma, type User } from '../../generated/prisma/client.js';
+import type { Prisma, User } from '../../generated/prisma/client.js';
 import { Role } from '../../generated/prisma/enums.js';
 import { FileStorage } from '../../integrations/storage/file.storage.js';
-import { detectImageExtension } from './image.js';
+import { VenuesService } from '../venues/venues.service.js';
 import { hashPassword } from './password.js';
 import type { ProfileResponse, UpdateProfileDto } from './users.dto.js';
-
-function isPrismaError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
 
 /** Locks the user until the transaction ends, so role and status cannot change meanwhile. */
 export async function lockActiveUser(tx: Prisma.TransactionClient, id: string): Promise<User> {
@@ -27,6 +25,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: FileStorage,
+    private readonly venues: VenuesService,
   ) {}
 
   findActiveById(id: string): Promise<User | null> {
@@ -71,21 +70,13 @@ export class UsersService {
         }),
       );
     } catch (error) {
-      if (!isPrismaError(error, 'P2003')) throw error;
+      if (!isForeignKeyViolation(error)) throw error;
       throw new AppException(HttpStatus.BAD_REQUEST, 'AREA_NOT_FOUND', 'Khu vực không tồn tại');
     }
   }
 
-  async setAvatar(id: string, content: Buffer): Promise<ProfileResponse> {
-    const extension = detectImageExtension(content);
-    if (!extension) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        'UNSUPPORTED_IMAGE',
-        'Chỉ nhận ảnh JPG, PNG hoặc WebP',
-      );
-    }
-    const avatarKey = await this.storage.save('avatars', content, extension);
+  async setAvatar(id: string, image: Image): Promise<ProfileResponse> {
+    const avatarKey = await this.storage.save('avatars', image.content, image.extension);
     const { previousKey, user } = await this.prisma.$transaction(async (tx) => {
       const { avatarKey: previousKey } = await lockActiveUser(tx, id);
       return { previousKey, user: await tx.user.update({ where: { id }, data: { avatarKey } }) };
@@ -99,6 +90,7 @@ export class UsersService {
     const avatarKey = await this.prisma.$transaction(async (tx) => {
       const user = await lockActiveUser(tx, id);
       await tx.ownerRequest.deleteMany({ where: { userId: id, status: 'PENDING' } });
+      await this.venues.retire(tx, id);
       await tx.user.update({
         where: { id },
         data: {
@@ -132,7 +124,7 @@ export class UsersService {
     try {
       return await this.prisma.user.create({ data });
     } catch (error) {
-      if (!isPrismaError(error, 'P2002')) throw error;
+      if (!isUniqueViolation(error)) throw error;
       throw phoneTaken();
     }
   }

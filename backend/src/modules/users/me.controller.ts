@@ -9,27 +9,23 @@ import {
   Post,
   Put,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
-  ApiBody,
-  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
 import { AppException } from '../../common/errors/app.exception.js';
+import { ImageUpload, parseImage, type UploadedImage } from '../../common/files/image-upload.js';
 import { Role } from '../../generated/prisma/enums.js';
 import { OwnerRequestResponse, SubmitOwnerRequestDto } from './owner-requests.dto.js';
 import { OwnerRequestsService } from './owner-requests.service.js';
 import { ProfileResponse, UpdateProfileDto } from './users.dto.js';
 import { UsersService } from './users.service.js';
-
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 @ApiTags('me')
 @ApiBearerAuth()
@@ -42,6 +38,7 @@ export class MeController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Xem hồ sơ của tôi' })
   @ApiOkResponse({ type: ProfileResponse })
   async getProfile(@CurrentUser() { id }: AuthUser): Promise<ProfileResponse> {
     const user = await this.users.findActiveById(id);
@@ -52,6 +49,7 @@ export class MeController {
   }
 
   @Patch()
+  @ApiOperation({ summary: 'Sửa hồ sơ của tôi' })
   @ApiOkResponse({ type: ProfileResponse })
   updateProfile(
     @CurrentUser() { id }: AuthUser,
@@ -61,21 +59,18 @@ export class MeController {
   }
 
   @Put('avatar')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_AVATAR_BYTES, files: 1 } }))
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
-  })
+  @ApiOperation({ summary: 'Đổi ảnh đại diện' })
+  @ImageUpload()
   @ApiOkResponse({ type: ProfileResponse })
   setAvatar(
     @CurrentUser() { id }: AuthUser,
-    @UploadedFile() file?: { buffer: Buffer },
+    @UploadedFile() file?: UploadedImage,
   ): Promise<ProfileResponse> {
-    if (!file) throw new AppException(HttpStatus.BAD_REQUEST, 'FILE_REQUIRED', 'Bạn chưa chọn ảnh');
-    return this.users.setAvatar(id, file.buffer);
+    return this.users.setAvatar(id, parseImage(file));
   }
 
   @Delete()
+  @ApiOperation({ summary: 'Xóa tài khoản của tôi' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   deleteAccount(@CurrentUser() { id }: AuthUser): Promise<void> {
@@ -83,6 +78,7 @@ export class MeController {
   }
 
   @Post('owner-request')
+  @ApiOperation({ summary: 'Gửi yêu cầu làm chủ sân' })
   @Roles(Role.USER)
   @ApiCreatedResponse({ type: OwnerRequestResponse })
   submitOwnerRequest(
@@ -93,6 +89,7 @@ export class MeController {
   }
 
   @Get('owner-request')
+  @ApiOperation({ summary: 'Xem yêu cầu làm chủ sân gần nhất của tôi' })
   @ApiOkResponse({ type: OwnerRequestResponse })
   getOwnerRequest(@CurrentUser() { id }: AuthUser): Promise<OwnerRequestResponse> {
     return this.ownerRequests.getLatest(id);

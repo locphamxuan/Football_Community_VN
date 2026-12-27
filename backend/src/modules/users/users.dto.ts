@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID, ValidateIf } from 'class-validator';
-import { IsTrimmedText } from '../../common/validation/field.decorators.js';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsTrimmedText, NotNullWhenPresent } from '../../common/validation/field.decorators.js';
 import { PlayerPosition, Role } from '../../generated/prisma/enums.js';
 
 export class UpdateProfileDto {
-  @ValidateIf((_, value) => value !== undefined)
+  @NotNullWhenPresent()
   @IsTrimmedText(2, 50)
   name?: string;
 

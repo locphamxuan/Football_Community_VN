@@ -56,6 +56,12 @@ describe('profile', () => {
     await client.send('patch', '/me', { role: 'ADMIN' }).expect(400);
   });
 
+  it('rejects text that the database cannot store', async () => {
+    const client = await signUp(app);
+    const res = await client.send('patch', '/me', { name: 'An\u0000h Ba' }).expect(400);
+    expect(res.body).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'name' }] });
+  });
+
   it('TK-04 stores the avatar and removes the previous file', async () => {
     const client = await signUp(app);
     const upload = async () => {

@@ -18,7 +18,9 @@ Lỗi luôn có dạng `{ code, message, details }`: `code` cố định để g
 | Số điện thoại tài khoản | Số di động Việt Nam, nhận dạng 0, 84 hoặc +84, lưu thành +84 | `VALIDATION_FAILED` |
 | Số liên hệ | Số di động hoặc số bàn Việt Nam | `VALIDATION_FAILED` |
 | Ảnh | JPG, PNG hoặc WebP, tối đa 5 MB, nhận dạng theo nội dung file chứ không theo tên | `FILE_REQUIRED`, `UNSUPPORTED_IMAGE`, `PAYLOAD_TOO_LARGE` |
-| Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30 | `VALIDATION_FAILED` |
+| Chữ | Không chứa ký tự rỗng (NUL), vì cơ sở dữ liệu không lưu được | `VALIDATION_FAILED` |
+| Phân trang | Số trang từ 1 đến 100.000, mỗi trang tối đa 100 dòng. Trang sau trang cuối trả danh sách rỗng nhưng vẫn đúng tổng số | `VALIDATION_FAILED` |
+| Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30; ngày phải có thật (30/02 bị từ chối) | `VALIDATION_FAILED` |
 | Lỗi khác | Không tìm thấy đường dẫn, lỗi không lường trước | `NOT_FOUND`, `REQUEST_FAILED`, `INTERNAL_ERROR` |
 
 ## Tài khoản (mọi vai trò)

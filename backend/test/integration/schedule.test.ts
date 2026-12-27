@@ -215,6 +215,19 @@ describe('schedule', () => {
       expect(await isFree(owner, '17:00')).toBe(true);
       await owner.send('delete', `/owner/blocks/${id}`).expect(404);
     });
+
+    it('rejects a day that does not exist', async () => {
+      const owner = await signUpVisibleOwner(app, admin);
+      const res = await owner
+        .send('post', '/owner/blocks', {
+          pitchId: await pitchId(owner),
+          startAt: at('18:00', '2027-02-30'),
+          endAt: at('19:00', '2027-02-30'),
+          reason: 'Thay cỏ',
+        })
+        .expect(400);
+      expect(res.body).toMatchObject({ details: [{ field: 'startAt' }, { field: 'endAt' }] });
+    });
   });
 
   describe('CS-06 calendar', () => {
@@ -387,6 +400,8 @@ describe('schedule', () => {
       await search({ lat: 10 }).expect(400);
       await search({ startAt: at('18:00') }).expect(400);
       await search({ availableOnly: true }).expect(400);
+      await search({ minPrice: 3_000_000_000 }).expect(400);
+      await search({ page: '10000000000000000000' }).expect(400);
       await search({ startAt: at('18:00', day(-1)), duration: 60 }).expect(400);
     });
 

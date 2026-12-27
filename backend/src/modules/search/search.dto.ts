@@ -9,13 +9,14 @@ import {
   IsNumber,
   IsOptional,
   IsUUID,
+  Max,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { PageQuery } from '../../common/pagination/pagination.js';
 import { IsDay, IsInstant } from '../../common/validation/field.decorators.js';
 import { PITCH_TYPES } from '../venues/pitches.dto.js';
-import { PriceRuleDto } from '../venues/prices.dto.js';
+import { MAX_PRICE, PriceRuleDto } from '../venues/prices.dto.js';
 import { DURATIONS, LocationDto, OpeningHoursDto } from '../venues/venues.dto.js';
 
 export class SearchVenuesQuery extends PageQuery {
@@ -45,6 +46,7 @@ export class SearchVenuesQuery extends PageQuery {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   minPrice?: number;
 
   @ApiPropertyOptional({ description: 'VND per hour' })
@@ -52,6 +54,7 @@ export class SearchVenuesQuery extends PageQuery {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   maxPrice?: number;
 
   /** Needed together with `duration`. The result then says whether each venue is free. */

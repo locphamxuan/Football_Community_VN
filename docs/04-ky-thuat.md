@@ -26,7 +26,7 @@ Dành cho người code. Nghiệp vụ theo [03-tinh-nang-theo-vai-tro.md](03-ti
 | --- | --- | --- |
 | Node.js 24, TypeScript strict | Chạy và viết toàn bộ backend | Kiểu chặt nên bắt lỗi sai tiền, sai thời gian ngay khi biên dịch |
 | NestJS 12 | Bộ khung để viết máy chủ: chia phần, phân quyền, kiểm tra dữ liệu gửi lên | Có sẵn cách sắp xếp cho dự án nhiều phần, dùng chung cho API, WebSocket và việc chạy ngầm |
-| PostgreSQL 17 (Neon khi lên production) | Lưu mọi dữ liệu thật: tài khoản, sân, lịch, tiền | Tự chặn trùng giờ ngay trong cơ sở dữ liệu (ràng buộc `EXCLUDE`), code có lỗi cũng không bán trùng |
+| PostgreSQL 18 (Neon khi lên production; local, GitHub Actions và Neon phải cùng bản) | Lưu mọi dữ liệu thật: tài khoản, sân, lịch, tiền | Tự chặn trùng giờ ngay trong cơ sở dữ liệu (ràng buộc `EXCLUDE`), code có lỗi cũng không bán trùng |
 | Prisma 7 | Truy vấn có kiểu và quản lý migration | Đổi cấu trúc bảng có lịch sử; vẫn viết SQL tay được cho ràng buộc chống trùng giờ |
 | Redis 8 | Hiện nay: lưu OTP, đếm số lần gửi OTP, khóa đăng nhập. Sau này: hàng đợi job và đồng bộ WebSocket | Dữ liệu tạm tự hết hạn, đếm chính xác khi nhiều yêu cầu cùng lúc |
 | zod | Kiểm tra biến môi trường lúc khởi động | Thiếu cấu hình thì dừng ngay, không chạy sai |

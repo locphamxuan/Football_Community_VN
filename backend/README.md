@@ -10,6 +10,13 @@ docker compose up --build
 
 Không cần khóa thật nào. API ở <http://localhost:3000>, tài liệu API ở `/docs`, kiểm tra tình trạng ở `/health`. Postgres mở ở cổng 5433 và Redis ở cổng 6380 để không đụng dịch vụ khác trên máy.
 
+Nếu trước đây đã chạy bản Postgres 17 thì Postgres 18 không đọc được dữ liệu cũ và sẽ không khởi động. Xóa database local rồi chạy lại lệnh trên (mất toàn bộ dữ liệu local):
+
+```
+docker compose down
+docker volume rm football-community_postgres-data
+```
+
 ## Đọc danh sách API
 
 Mở <http://localhost:3000/docs> (Swagger). Muốn gọi thử API có ổ khóa: gọi `POST /api/v1/auth/login`, chép `accessToken`, bấm **Authorize** rồi dán vào. File OpenAPI nằm ở `/docs-json`.

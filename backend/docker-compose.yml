@@ -31,13 +31,14 @@ x-app: &app
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: football
       POSTGRES_PASSWORD: football
       POSTGRES_DB: football
     ports: ['127.0.0.1:5433:5432']
-    volumes: ['postgres-data:/var/lib/postgresql/data']
+    # Since version 18 the image keeps its data in a subfolder named after the version.
+    volumes: ['postgres-data:/var/lib/postgresql']
     healthcheck:
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'football']
       interval: 2s

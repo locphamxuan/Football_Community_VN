@@ -26,7 +26,7 @@ Dành cho người code. Nghiệp vụ theo [03-tinh-nang-theo-vai-tro.md](03-ti
 | --- | --- | --- |
 | Node.js 24, TypeScript strict | Chạy và viết toàn bộ backend | Kiểu chặt nên bắt lỗi sai tiền, sai thời gian ngay khi biên dịch |
 | NestJS 12 | Bộ khung để viết máy chủ: chia phần, phân quyền, kiểm tra dữ liệu gửi lên | Có sẵn cách sắp xếp cho dự án nhiều phần, dùng chung cho API, WebSocket và việc chạy ngầm |
-| PostgreSQL 17 (Neon khi lên production) | Lưu mọi dữ liệu thật: tài khoản, sân, lịch, tiền | Tự chặn trùng giờ ngay trong cơ sở dữ liệu (ràng buộc `EXCLUDE`), code có lỗi cũng không bán trùng |
+| PostgreSQL 18 (Neon khi lên production; local, GitHub Actions và Neon phải cùng bản) | Lưu mọi dữ liệu thật: tài khoản, sân, lịch, tiền | Tự chặn trùng giờ ngay trong cơ sở dữ liệu (ràng buộc `EXCLUDE`), code có lỗi cũng không bán trùng |
 | Prisma 7 | Truy vấn có kiểu và quản lý migration | Đổi cấu trúc bảng có lịch sử; vẫn viết SQL tay được cho ràng buộc chống trùng giờ |
 | Redis 8 | Hiện nay: lưu OTP, đếm số lần gửi OTP, khóa đăng nhập. Sau này: hàng đợi job và đồng bộ WebSocket | Dữ liệu tạm tự hết hạn, đếm chính xác khi nhiều yêu cầu cùng lúc |
 | zod | Kiểm tra biến môi trường lúc khởi động | Thiếu cấu hình thì dừng ngay, không chạy sai |
@@ -266,6 +266,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `GET /chat/rooms`, `GET /chat/rooms/{id}/messages` | U, O | CH-01 đến CH-05 |
 | `GET /notifications`, `POST /notifications/read`, `POST /push-subscriptions` | U, O | TB |
 | `/owner/venue`, `/owner/pitches`, `/owner/prices`, `/owner/deposit-settings`; `/owner/venue` có thêm `/hours`, `/images`, `/visibility` | O | CS-01 đến CS-05, CS-11 |
+| `GET /owner/bookings` | O | CS-12 |
 | `GET /owner/calendar`, `POST /owner/walk-ins`, `/owner/blocks` | O | CS-06 đến CS-08 |
 | `POST /owner/bookings/{id}/move`, `/cancel`, `/complete`, `/no-show` | O | DS-05 đến DS-07 |
 | `GET /owner/deposits`, `GET /owner/revenue` | O | DS-09, DT-01 đến DT-03 |
@@ -275,6 +276,41 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `GET /admin/payout-balance` | A | AD-06 |
 | `POST /webhooks/payos` | payOS | QT-15, QT-16 |
 | `GET /health` | Nội bộ | Kiểm tra Postgres và Redis |
+
+### Danh sách: phân trang, sắp xếp và lọc
+
+Máy chủ lọc, sắp xếp và chia trang, giao diện chỉ gửi yêu cầu và hiện kết quả. Mọi danh sách có thể dài ra theo thời gian đều dùng chung cách gọi này:
+
+| Gửi lên | Ý nghĩa | Mặc định |
+| --- | --- | --- |
+| `page` | Trang cần lấy, từ 1 đến 100.000 | 1 |
+| `pageSize` | Số dòng mỗi trang, từ 1 đến 100 | 20 |
+| `sortBy` | Sắp xếp theo cột nào, mỗi API có danh sách riêng | Xem bảng dưới |
+| `sortOrder` | `asc` là tăng dần, `desc` là giảm dần | `asc` |
+
+Trả về `{ items, total, page, pageSize, totalPages }`: `total` là tổng số dòng của mọi trang, `totalPages` là tổng số trang. Xin trang vượt quá trang cuối thì `items` rỗng, `total` vẫn đúng.
+
+| API | `sortBy` | Mặc định |
+| --- | --- | --- |
+| `GET /owner/bookings` | `startAt` (giờ đá), `createdAt` (lúc đặt), `totalAmount` | `startAt` |
+| `GET /venues` | `distance` (cần `lat`, `lng`), `name`, `price` (giá thấp nhất mỗi giờ) | `distance` khi có vị trí, không thì `name` |
+| `GET /admin/owner-requests` | `createdAt`, `status` (Chờ, Đã cấp, Từ chối) | `createdAt` |
+
+Bộ lọc của từng API. Gửi nhiều bộ lọc thì kết quả phải khớp tất cả:
+
+| API | Bộ lọc |
+| --- | --- |
+| `GET /venues` | `q` (tên, địa chỉ), `provinceId`, `areaId`, `wardId`, `pitchType`, `minPrice`, `maxPrice`, `startAt` cùng `duration`, `availableOnly` |
+| `GET /owner/bookings` | `q` (mã, tên, số điện thoại), `status`, `source`, `pitchId`, `from`, `to` (ngày đá) |
+| `GET /admin/owner-requests` | `q` (tên sân, địa chỉ, tên và số người gửi), `status`, `mapsStatus`, `from`, `to` (ngày gửi) |
+
+- `q` là ô tìm kiếm, khớp một phần và không phân biệt chữ hoa, chữ thường.
+- `status`, `source`, `mapsStatus` chọn được nhiều giá trị: `status=BOOKED,CANCELLED`.
+- `from`, `to` là ngày theo giờ Việt Nam, dạng `2027-01-31`, tính cả hai ngày đó; gửi một trong hai cũng được.
+
+Các danh sách sẽ làm ở bước sau (lịch đặt của tôi, theo dõi cọc, tiền lệch, khiếu nại, thông báo, đội) cũng phải dùng cách này. Riêng tin nhắn chat lấy tiếp theo tin cuối cùng, vì tin mới đến liên tục sẽ làm lệch số trang.
+
+Không chia trang các danh sách ngắn và luôn cần hiện đủ: khu vực, sân con, bảng giá, khung giờ trống trong ngày, lịch sân theo ngày hoặc tuần.
 
 `POST /bookings` nhận header `Idempotency-Key`; gửi lại cùng khóa thì trả đúng lượt đặt đã tạo.
 

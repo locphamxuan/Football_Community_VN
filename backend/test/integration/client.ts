@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
 import { UsersService } from '../../src/modules/users/users.service.js';
@@ -79,10 +79,9 @@ export async function signUp(app: NestExpressApplication): Promise<Client & { se
   return Object.assign(client, { session });
 }
 
-let venueNumber = 0;
 /** A venue no other test uses, because one place belongs to one owner. */
 export const newVenue = () => ({
-  venueName: `Sân ${String(Date.now())}-${String(venueNumber++)}`,
+  venueName: `Sân ${randomUUID()}`,
   address: '1 Lê Lợi, Quận 1',
 });
 

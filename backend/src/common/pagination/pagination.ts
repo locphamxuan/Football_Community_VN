@@ -1,10 +1,12 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsIn, IsInt, Max, Min } from 'class-validator';
 
+const SORT_ORDERS = ['asc', 'desc'] as const;
 /** Keeps the row offset inside the range of a database integer. */
 const MAX_PAGE = 100_000;
 
+/** Every list that can grow takes these, plus its own `sortBy`. */
 export class PageQuery {
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE, default: 1 })
   @Type(() => Number)
@@ -19,9 +21,34 @@ export class PageQuery {
   @Min(1)
   @Max(100)
   pageSize = 20;
+
+  @ApiPropertyOptional({ enum: SORT_ORDERS, default: 'asc' })
+  @IsIn(SORT_ORDERS)
+  sortOrder: (typeof SORT_ORDERS)[number] = 'asc';
 }
 
-export interface Page<T> {
-  items: T[];
-  total: number;
+export class PageInfo {
+  @ApiProperty({ description: 'Items on all pages' })
+  total!: number;
+
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  pageSize!: number;
+
+  @ApiProperty({ description: '0 when nothing matches' })
+  totalPages!: number;
 }
+
+export interface Page<T> extends PageInfo {
+  items: T[];
+}
+
+export const toPage = <T>(items: T[], total: number, { page, pageSize }: PageQuery): Page<T> => ({
+  items,
+  total,
+  page,
+  pageSize,
+  totalPages: Math.ceil(total / pageSize),
+});

@@ -4,7 +4,7 @@ Edge case là tình huống ít gặp nhưng dễ gây lỗi, ví dụ khách ch
 
 ## Cách bổ sung
 
-1. Thêm một dòng vào đúng nhóm bên dưới, dùng mã `EC-xx` kế tiếp. Không dùng lại mã cũ. Mã kế tiếp: **EC-49**.
+1. Thêm một dòng vào đúng nhóm bên dưới, dùng mã `EC-xx` kế tiếp. Không dùng lại mã cũ. Mã kế tiếp: **EC-50**.
 2. Nhóm A cần chủ dự án quyết định. Có câu trả lời thì ghi cách xử lý và chuyển sang nhóm B.
 3. Làm xong và có test thì xóa dòng đó, ghi quy tắc vào file 03 trong cùng nhánh với code.
 
@@ -30,6 +30,7 @@ Edge case là tình huống ít gặp nhưng dễ gây lỗi, ví dụ khách ch
 | EC-16 | Khấu trừ thuế trên khoản chuyển cho chủ sân | Chưa biết tính trên tiền cọc hay cả tiền sân | Hỏi thuế và kế toán trước khi nhận tiền thật |
 | EC-17 | Đổi sân con (DS-05), ghi nhận sau giờ đá (DS-07) và lịch đặt của tôi (SB-08) chưa nằm trong bước nào | Có nguy cơ bị bỏ sót | Đưa cả ba vào bước 6 |
 | EC-18 | Tài khoản Admin quên mật khẩu hoặc cần khóa | Đặt lại qua OTP như người dùng; không khóa được tài khoản Admin | Thêm lệnh khóa tài khoản chạy trên máy chủ |
+| EC-49 | Gõ tìm kiếm không dấu, ví dụ "san bong go vap" | Không ra "Sân bóng Gò Vấp", phải gõ đúng dấu | Cho phép tìm không dấu, cần thêm một phần mở rộng của Postgres (`unaccent`) và một migration |
 
 ## B. Đã chốt cách xử lý, chờ làm
 

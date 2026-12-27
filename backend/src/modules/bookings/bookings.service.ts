@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
+import { containsPhone, containsText, inDays } from '../../common/pagination/filters.js';
+import { type Page, toPage } from '../../common/pagination/pagination.js';
 import { addDays, MINUTE_MS, startOfDay, type TimeRange } from '../../common/time/clock.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Booking, Prisma } from '../../generated/prisma/client.js';
@@ -19,6 +21,8 @@ import type {
   CalendarResponse,
   CreateBlockDto,
   CreateWalkInDto,
+  ListBookingsQuery,
+  ListedBooking,
 } from './bookings.dto.js';
 
 /** No 0, O, 1, I or L, because people read the code out loud. */
@@ -170,6 +174,44 @@ export class BookingsService {
     if (count === 0) {
       throw new AppException(HttpStatus.NOT_FOUND, 'BLOCK_NOT_FOUND', 'Không tìm thấy giờ khóa');
     }
+  }
+
+  /** CS-12. Unlike the calendar it also shows cancelled and expired bookings. */
+  async list(ownerId: string, query: ListBookingsQuery): Promise<Page<ListedBooking>> {
+    const { q, status, source, pitchId, from, to } = query;
+    const where: Prisma.BookingWhereInput = {
+      pitch: { venue: { ownerId } },
+      pitchId,
+      status: { in: status },
+      source: { in: source },
+      startAt: inDays(from, to),
+    };
+    if (q) {
+      const phone = containsPhone(q);
+      where.OR = [
+        { code: containsText(q) },
+        { customerName: containsText(q) },
+        ...(phone ? [{ customerPhone: phone }] : []),
+      ];
+    }
+    const [bookings, total] = await Promise.all([
+      this.prisma.booking.findMany({
+        where,
+        include: { pitch: { select: { name: true } } },
+        orderBy: [{ [query.sortBy]: query.sortOrder }, { startAt: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.booking.count({ where }),
+    ]);
+    const items = bookings.map((booking) =>
+      Object.assign(this.toBooking(booking), {
+        pitchName: booking.pitch.name,
+        cancelReason: booking.cancelReason,
+        createdAt: booking.createdAt,
+      }),
+    );
+    return toPage(items, total, query);
   }
 
   /** CS-06. */

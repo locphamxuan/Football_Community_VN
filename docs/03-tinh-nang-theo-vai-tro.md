@@ -19,8 +19,9 @@ Lỗi luôn có dạng `{ code, message, details }`: `code` cố định để g
 | Số liên hệ | Số di động hoặc số bàn Việt Nam | `VALIDATION_FAILED` |
 | Ảnh | JPG, PNG hoặc WebP, tối đa 5 MB, nhận dạng theo nội dung file chứ không theo tên | `FILE_REQUIRED`, `UNSUPPORTED_IMAGE`, `PAYLOAD_TOO_LARGE` |
 | Chữ | Không chứa ký tự rỗng (NUL), vì cơ sở dữ liệu không lưu được | `VALIDATION_FAILED` |
-| Phân trang | Số trang từ 1 đến 100.000, mỗi trang tối đa 100 dòng. Trang sau trang cuối trả danh sách rỗng nhưng vẫn đúng tổng số | `VALIDATION_FAILED` |
 | Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30; ngày phải có thật (30/02 bị từ chối) | `VALIDATION_FAILED` |
+| Ô tìm kiếm | 1 đến 100 ký tự, không phân biệt chữ hoa, chữ thường; số điện thoại gõ kiểu 09 hay +84 đều được, cần ít nhất 3 số | `VALIDATION_FAILED` |
+| Danh sách | Trang từ 1 đến 100.000, mỗi trang 1 đến 100 dòng; chỉ sắp xếp được theo các cột cho phép. Trang sau trang cuối trả danh sách rỗng nhưng vẫn đúng tổng số | `VALIDATION_FAILED` |
 | Lỗi khác | Không tìm thấy đường dẫn, lỗi không lường trước | `NOT_FOUND`, `REQUEST_FAILED`, `INTERNAL_ERROR` |
 
 ## Tài khoản (mọi vai trò)
@@ -98,6 +99,7 @@ SB-03 đã có dữ liệu tọa độ, phần vẽ bản đồ do giao diện (
 | Việc | Điều kiện | Mã lỗi khi sai |
 | --- | --- | --- |
 | Tìm theo vị trí | Vĩ độ và kinh độ phải gửi cùng nhau | `VALIDATION_FAILED` |
+| Sắp xếp sân | Theo khoảng cách, tên hoặc giá; theo khoảng cách thì phải có vị trí | `LOCATION_REQUIRED` |
 | Lọc theo giờ | Giờ bắt đầu và thời lượng phải gửi cùng nhau; lọc "còn trống" bắt buộc có giờ | `TIME_REQUIRED` |
 | Lọc theo giá | Giá mỗi giờ, từ 0 đến 100.000.000. Có chọn giờ thì so với giá của đúng trận đó, qua nhiều khung giá thì lấy trung bình theo giờ; không chọn giờ thì chỉ cần một khung giá phù hợp. Chỉ tính loại sân mà cụm sân đang có | `VALIDATION_FAILED` |
 | Giờ đặt được | Đặt trước ít nhất 2 giờ và không quá 30 ngày (QT-05); nằm trong giờ mở cửa; đúng thời lượng sân bật | không có |
@@ -214,6 +216,7 @@ Chủ sân khai báo sân một lần, sau đó làm việc chủ yếu trên m�
 1. Xem lịch theo ngày hoặc tuần: sân nào, giờ nào, đội nào đặt, còn trống hay đã đầy (CS-06).
 2. Nhập khách ngoài ngay trên ô trống của lịch (CS-08).
 3. Khóa khung giờ khi bảo trì hoặc nghỉ (CS-07).
+4. Tìm lại một lượt đặt cũ hoặc đã hủy trong danh sách lượt đặt (CS-12).
 
 **Sau giờ đá và doanh thu**
 
@@ -241,6 +244,7 @@ Chủ sân khai báo sân một lần, sau đó làm việc chủ yếu trên m�
 | CS-07 | Khóa khung giờ | Không khóa được giờ đã có người đặt | Đã có |
 | CS-08 | Nhập khách ngoài | Chỉ cần tên và giờ, số điện thoại tùy chọn; cũng bị chặn nếu trùng giờ | Đã có |
 | CS-11 | Khai báo cọc và mốc hủy | Chủ sân nhập mức cọc, mốc hủy tính bằng giờ trước giờ đá và tài khoản nhận tiền; thiếu một mục thì không bật hiển thị được; không có nút tắt cọc | Đã có |
+| CS-12 | Danh sách lượt đặt | Thấy mọi lượt đặt của sân mình, gồm cả lượt đã hủy và hết hạn; tìm theo mã, tên, số điện thoại; lọc theo ngày đá, sân con, trạng thái, nguồn; có sắp xếp và chia trang | Đã có |
 | DS-01 | Lịch sân tự cập nhật | Giờ vừa đặt và đã trả cọc hiện ngay trên lịch, không cần tải lại trang; phân biệt được guest, người dùng và đội; không có nút nhận hay duyệt | Bước 7 |
 | DS-02 | Tự động xếp sân con | Hệ thống chọn một sân con đúng loại đang trống, ưu tiên sân không làm khóa thêm sân khác; hết sân thì không cho đặt | Bước 5 |
 | DS-05 | Đổi sân con sau khi đã đặt | Cùng loại, cùng giờ, không tăng giá; người đặt nhận thông báo | Chưa gán bước (EC-17) |
@@ -276,6 +280,7 @@ Doanh thu bằng tổng tiền cọc và tiền thu tại sân của các lượ
 | Việc | Điều kiện | Mã lỗi khi sai |
 | --- | --- | --- |
 | Xem lịch | Theo 1 ngày hoặc 7 ngày | `VALIDATION_FAILED` |
+| Danh sách lượt đặt | Ngày bắt đầu không sau ngày kết thúc; trạng thái và nguồn phải có trong danh mục; chỉ thấy lượt đặt của sân mình | `INVALID_TIME`, `VALIDATION_FAILED` |
 | Nhập khách ngoài | Tên 1 đến 100 ký tự, số điện thoại tùy chọn; nằm trong giờ mở cửa, đúng thời lượng đã bật, không quá 30 ngày tới và chưa kết thúc; không bị giới hạn 2 giờ | `INVALID_TIME` |
 | Sân con khi nhập khách | Đang hoạt động và khung giờ đã có giá | `PITCH_INACTIVE`, `PRICE_NOT_SET` |
 | Trùng giờ | Chặn ở cơ sở dữ liệu, tính cả sân ghép và sân thành phần (QT-01) | `SLOT_UNAVAILABLE` |
@@ -308,6 +313,7 @@ Admin có hai màn hình: cấp quyền chủ sân, và tiền cọc (khoản b�
 | --- | --- | --- |
 | Tạo tài khoản Admin | Chỉ bằng lệnh trên máy chủ, không có API; mật khẩu từ 12 ký tự | không có |
 | Cấp quyền | Sân phải có trên Google Maps; sân chưa thuộc chủ sân khác; ghi kết quả xác minh 5 đến 500 ký tự | `VENUE_NOT_ON_MAPS`, `VENUE_ALREADY_OWNED` |
+| Lọc danh sách yêu cầu | Ngày bắt đầu không sau ngày kết thúc | `INVALID_TIME` |
 | Từ chối | Lý do 5 đến 500 ký tự, người gửi xem được | `VALIDATION_FAILED` |
 | Hai Admin cùng xử lý | Chỉ người trước có hiệu lực | `OWNER_REQUEST_DECIDED`, `OWNER_REQUEST_NOT_FOUND` |
 

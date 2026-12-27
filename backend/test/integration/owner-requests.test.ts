@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addDays, toVietnamTime } from '../../src/common/time/clock.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { type Client, newVenue, signInAdmin, signUp } from './client.js';
 import { createApp } from './create-app.js';
@@ -115,5 +116,54 @@ describe('owner requests', () => {
     expect(page.total).toBeGreaterThanOrEqual(1);
     await client.send('get', url).expect(403);
     await admin.send('get', '/admin/owner-requests?pageSize=1000').expect(400);
+    await admin.send('get', '/admin/owner-requests?page=99999999999999').expect(400);
+  });
+
+  it('filters by text, phone, status and day', async () => {
+    const sender = await signUp(app);
+    const venue = newVenue();
+    const id = await submit(sender, venue);
+    const find = async (query: object) => {
+      const res = await admin
+        .send('get', '/admin/owner-requests')
+        .query({ pageSize: 100, sortOrder: 'desc', ...query })
+        .expect(200);
+      return (res.body as { items: { id: string }[] }).items.map((request) => request.id);
+    };
+    const today = toVietnamTime(new Date()).date;
+
+    expect(await find({ q: venue.venueName.toUpperCase() })).toEqual([id]);
+    expect(await find({ q: sender.phone })).toEqual([id]);
+    const q = venue.venueName;
+    expect(await find({ q, status: 'PENDING,REJECTED', mapsStatus: 'FOUND' })).toEqual([id]);
+    expect(await find({ q, status: ['APPROVED', 'REJECTED'] })).toEqual([]);
+    expect(await find({ q, mapsStatus: 'NOT_FOUND' })).toEqual([]);
+    expect(await find({ q, from: today, to: today })).toEqual([id]);
+    expect(await find({ q, from: addDays(today, 1) })).toEqual([]);
+    expect(await find({ q, to: addDays(today, -1) })).toEqual([]);
+    await admin.send('get', '/admin/owner-requests?status=PENDING,WRONG').expect(400);
+  });
+
+  it('sorts requests both ways and rejects unknown sorting', async () => {
+    const older = await submit(await signUp(app), newVenue());
+    const newer = await submit(await signUp(app), newVenue());
+    await approve(older).expect(204);
+    interface List {
+      items: { id: string; status: string; createdAt: string }[];
+    }
+    const list = async (query: string) =>
+      ((await admin.send('get', `/admin/owner-requests?${query}`).expect(200)).body as List).items;
+
+    const latest = await list('sortBy=createdAt&sortOrder=desc&pageSize=100');
+    const times = latest.map(({ createdAt }) => createdAt);
+    expect(times).toEqual([...times].sort().reverse());
+    const position = (id: string) => latest.findIndex((request) => request.id === id);
+    expect(position(newer)).toBeGreaterThanOrEqual(0);
+    expect(position(newer)).toBeLessThan(position(older));
+
+    expect((await list('sortBy=status&pageSize=1'))[0]?.status).toBe('PENDING');
+    expect((await list('sortBy=status&sortOrder=desc&pageSize=1'))[0]?.status).not.toBe('PENDING');
+    await admin.send('get', '/admin/owner-requests?sortBy=passwordHash').expect(400);
+    await admin.send('get', '/admin/owner-requests?sortOrder=down').expect(400);
   });
 });

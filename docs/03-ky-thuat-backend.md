@@ -35,6 +35,7 @@ src/
     users/         hồ sơ, xóa tài khoản
     admin/         cấp quyền, tiền lệch, số dư ví chi
     venues/        cụm sân, sân con, sân ghép, giá, giờ mở cửa, cọc
+    occupancies/   giữ và nhả giờ trên sân vật lý
     search/        tìm sân, giờ trống
     bookings/      giữ chỗ, trạng thái, hủy, đổi sân, khách ngoài, khóa giờ
     payments/      tạo mã QR, webhook, hoàn cọc, chuyển cọc, đối soát
@@ -46,7 +47,7 @@ src/
   integrations/    payos, sms, maps, storage; mỗi loại có interface và bản giả lập
 ```
 
-Module không đọc bảng của module khác, chỉ gọi qua service. Riêng `revenue` được đọc trực tiếp để thống kê.
+Module không đọc bảng của module khác, chỉ gọi qua service. Riêng `revenue` được đọc trực tiếp để thống kê, và `search` để lọc, sắp xếp, phân trang trong một câu truy vấn (PC-01).
 
 ## Quy ước chung
 
@@ -74,8 +75,8 @@ Module không đọc bảng của module khác, chỉ gọi qua service. Riêng 
 | `pitch_components` | combined\_pitch\_id, component\_pitch\_id |
 | `price_rules` | venue\_id, pitch\_type, day (thứ trong tuần hoặc HOLIDAY), start\_minute, end\_minute, price\_per\_hour; tính theo ngày dương lịch, giờ sau nửa đêm dùng giá của ngày hôm sau |
 | `holidays` | date, name; danh sách lễ Việt Nam do hệ thống nạp sẵn, gồm cả ngày nghỉ bù. Đã có năm 2027; mỗi năm thêm bằng migration khi có lịch chính thức, trước ngày 01/12 |
-| `bookings` | code, pitch\_id, source (WEB, WALK\_IN), user\_id, team\_id, guest\_name, guest\_phone, start\_at, end\_at, status, total\_amount, deposit\_amount, cancel\_deadline, hold\_expires\_at, cash\_collected, cancel\_reason, lookup\_token\_hash |
-| `occupancies` | unit\_pitch\_id, during (tstzrange), kind (BOOKING, BLOCK), booking\_id, block\_id, active |
+| `bookings` | code, pitch\_id, source (WEB, WALK\_IN), user\_id, team\_id, customer\_name, customer\_phone, start\_at, end\_at, status, total\_amount, deposit\_amount, cancel\_deadline, hold\_expires\_at, cash\_collected, cancel\_reason, lookup\_token\_hash |
+| `occupancies` | unit\_pitch\_id (sân vật lý), pitch\_id (sân được đặt hoặc khóa), during (tstzrange), booking\_id hoặc block\_id, active |
 | `pitch_blocks` | pitch\_id, start\_at, end\_at, reason |
 | `payment_requests` | booking\_id, order\_code (duy nhất), payment\_link\_id, amount, status, expires\_at |
 | `payment_transactions` | provider\_reference (duy nhất), order\_code, amount, paid\_at, raw\_payload, match\_status |
@@ -108,7 +109,7 @@ Các bước khi bấm Đặt sân, trong một transaction:
 
 1. Nhả các lượt Chờ cọc đã quá `hold_expires_at` của cụm sân đó, phòng khi job chạy trễ.
 2. Lấy danh sách sân con đúng loại, ưu tiên sân không làm khóa thêm sân khác.
-3. Ghi `bookings` và `occupancies`. Gặp lỗi `23P01` (trùng giờ) thì quay lại savepoint và thử sân tiếp theo.
+3. Ghi `bookings` và `occupancies` bằng `INSERT ... ON CONFLICT DO NOTHING`. Ghi được ít dòng hơn số sân vật lý là trùng giờ: bỏ các dòng vừa ghi và thử sân tiếp theo. Cách này không làm hỏng transaction nên không cần savepoint.
 4. Hết sân thì trả lỗi `SLOT_UNAVAILABLE` kèm các giờ trống gần nhất.
 5. Sau khi commit mới gọi payOS tạo mã QR. Gọi lỗi thì nhả chỗ và báo khách thử lại.
 
@@ -219,7 +220,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `GET, PATCH, DELETE /me`, `PUT /me/avatar` | U, O | TK-04, TK-05 |
 | `POST /me/owner-request` | U | TK-06 |
 | `GET /me/owner-request` | U, O | TK-06 |
-| `GET /areas`, `GET /venues`, `GET /venues/{id}`, `GET /venues/{id}/availability` | G, U | SB-01 đến SB-05 |
+| `GET /areas`, `GET /venues`, `GET /venues/{id}`, `GET /venues/{id}/availability` | G, U | SB-01 đến SB-05; lọc còn trống cần giờ đá và thời lượng |
 | `POST /bookings/quote`, `POST /bookings` | G, U | SB-06 |
 | `GET /bookings/{id}`, `GET /me/bookings` | G, U | SB-07, SB-08 |
 | `POST /bookings/lookup` | G | SB-10 |
@@ -295,6 +296,7 @@ VAPID_PRIVATE_KEY=
 - Test tích hợp chạy trên Postgres và Redis thật trong Docker, không giả lập cơ sở dữ liệu.
 - Bắt buộc có test cho: 100 yêu cầu cùng giữ sân cuối cùng chỉ một người được (PC-03); sân ghép khóa sân thành phần; webhook lặp, sai chữ ký, thiếu, thừa và về trễ; hủy trước và sau mốc; lệnh chi hết thời gian chờ không bị chuyển hai lần; ví chi thiếu tiền; chủ sân này không xem được dữ liệu chủ sân khác.
 - Mỗi kịch bản nghiệm thu ở tab Bản cơ bản có ít nhất một test e2e.
+- GitHub Actions (`.github/workflows/backend.yml`) chạy toàn bộ kiểm tra và khởi động thử image Docker ở mỗi lần push. Chưa tự triển khai vì chưa chọn nơi chạy production.
 - Bản giả lập payOS phải mô phỏng được: trả đủ, thiếu, thừa, trễ, webhook lặp, lệnh chi thành công, thất bại và treo.
 
 ## Thứ tự giao cho Claude Code
@@ -318,10 +320,9 @@ Một số điều kiện của bước 2 cần dữ liệu của bước sau. K
 
 | Bước | Nối vào |
 | --- | --- |
-| 4 | Chặn khóa giờ, ngưng hoặc xóa sân con và đổi giờ mở cửa khi giờ đó đã có khách ngoài (QT-08) |
-| 5 | Chặn ngưng hoặc xóa sân con và đổi giờ mở cửa khi còn lượt đặt bị ảnh hưởng (QT-08). Lượt đặt cũ của guest tự vào tài khoản mới (TK-01); chặn xóa tài khoản và chặn cấp quyền chủ sân khi còn lượt đặt chưa đá (TK-05, AD-01) |
-| 6 | Chặn chủ sân xóa tài khoản khi còn cọc chưa chuyển (TK-05) |
-| 7 | Báo khi được cấp quyền chủ sân (TB-14) |
+| 5 | Lượt đặt cũ của guest tự vào tài khoản mới (TK-01); chặn người dùng xóa tài khoản và chặn cấp quyền chủ sân khi còn lượt đặt chưa đá (TK-05, AD-01) |
+| 6 | Chủ sân hủy lượt đặt trên web thì tạo khoản hoàn 100% cọc (DS-06); chặn chủ sân xóa tài khoản khi còn cọc chưa chuyển (TK-05) |
+| 7 | Lịch sân tự cập nhật, không cần tải lại (DS-01); báo khi được cấp quyền chủ sân (TB-14) |
 | 8 | Chặn xóa tài khoản khi đang là trưởng đội (TK-05); chặn cấp quyền chủ sân khi còn trong đội (AD-01) |
 | 9 | Chặn chủ sân xóa tài khoản khi còn khiếu nại chưa giải quyết (TK-05) |
 
@@ -332,6 +333,12 @@ Cách làm khai báo sân (bước 3):
 - Bật hiển thị cần đủ: tên kinh doanh và số liên hệ, vị trí, ít nhất một ảnh, thời lượng đặt, giờ mở cửa, sân con, giá phủ hết giờ mở cửa của mọi loại sân, mức cọc cùng mốc hủy và tài khoản nhận tiền. Khi đang hiển thị thì không lưu được thay đổi làm thiếu một trong các mục này.
 - Giờ mở cửa và khung giá theo bước 30 phút; giá là bội số của 1.000 đồng.
 - Loại sân và sân thành phần không sửa được sau khi tạo; khai sai thì xóa rồi tạo lại.
+
+Cách làm lịch sân (bước 4):
+
+- Khách ngoài cũng theo giờ mở cửa, thời lượng đã bật và giới hạn 30 ngày; chỉ không bị giới hạn 2 giờ, nên nhập được cả trận đang đá. Khung giờ chưa có giá thì chưa nhập được.
+- Sân con đã từng có lượt đặt thì không xóa được, chỉ chuyển sang bảo trì.
+- Ngưng sân con, đổi giờ mở cửa hoặc chủ sân xóa tài khoản đều bị chặn khi còn lượt đặt chưa đá bị ảnh hưởng (QT-08, TK-05).
 
 Câu lệnh mở đầu gợi ý:
 

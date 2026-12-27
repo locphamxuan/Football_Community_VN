@@ -5,7 +5,8 @@ import { AppException } from '../../common/errors/app.exception.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { UsersService } from '../users/users.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { lockUser } from '../users/users.service.js';
 
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -14,18 +15,25 @@ export interface Tokens {
   refreshToken: string;
 }
 
+/**
+ * Every change that ends sessions locks the user first. Otherwise a refresh running at the same
+ * time could create a token that the change does not see, and the session would live on.
+ */
 @Injectable()
 export class SessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
-    private readonly users: UsersService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  async open(userId: string, familyId: string = randomUUID()): Promise<Tokens> {
+  async open(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    familyId: string = randomUUID(),
+  ): Promise<Tokens> {
     const refreshToken = randomBytes(32).toString('base64url');
-    await this.prisma.refreshToken.create({
+    await tx.refreshToken.create({
       data: {
         userId,
         familyId,
@@ -42,32 +50,42 @@ export class SessionsService {
     });
     if (!token || token.expiresAt <= new Date()) throw this.expired();
 
-    // Only one caller can spend the token. A second use means it may have been stolen.
-    const { count } = await this.prisma.refreshToken.updateMany({
-      where: { id: token.id, revokedAt: null },
-      data: { revokedAt: new Date() },
+    const tokens = await this.prisma.$transaction(async (tx) => {
+      const user = await lockUser(tx, token.userId);
+      // Only one caller can spend the token. A second use means it may have been stolen.
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: token.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count === 0) await this.revoke(tx, { familyId: token.familyId });
+      // Throwing here would undo the revocation.
+      return user && count > 0 ? this.open(tx, user.id, token.familyId) : null;
     });
-    if (count === 0) {
-      await this.revoke({ familyId: token.familyId });
-      throw this.expired();
-    }
-    if (!(await this.users.findActiveById(token.userId))) throw this.expired();
-    return this.open(token.userId, token.familyId);
+    if (!tokens) throw this.expired();
+    return tokens;
   }
 
   async close(refreshToken: string): Promise<void> {
     const token = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: this.hash(refreshToken) },
     });
-    if (token) await this.revoke({ familyId: token.familyId });
+    if (!token) return;
+    await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, token.userId);
+      await this.revoke(tx, { familyId: token.familyId });
+    });
   }
 
-  async closeAll(userId: string): Promise<void> {
-    await this.revoke({ userId });
+  /** The caller must have locked the user. */
+  async closeAll(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await this.revoke(tx, { userId });
   }
 
-  private async revoke(where: { familyId: string } | { userId: string }): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
+  private async revoke(
+    tx: Prisma.TransactionClient,
+    where: { familyId: string } | { userId: string },
+  ): Promise<void> {
+    await tx.refreshToken.updateMany({
       where: { ...where, revokedAt: null },
       data: { revokedAt: new Date() },
     });

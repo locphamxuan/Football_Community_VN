@@ -286,7 +286,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 - Số tài khoản ngân hàng được mã hóa khi lưu, khi hiển thị chỉ hiện 4 số cuối.
 - Tài khoản Admin đầu tiên tạo bằng lệnh `seed:admin`, không có API đăng ký Admin.
 - Tài khoản mẫu có mật khẩu công khai, nên lệnh `seed:sample` chỉ chạy khi `NODE_ENV=development`.
-- Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên.
+- Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên. Mọi thao tác gia hạn hay hủy phiên phải khóa dòng `users` bằng `FOR UPDATE` trước, để không sót mã mới tạo cùng lúc.
 - Khóa bí mật chỉ nằm trong biến môi trường, không đưa vào git.
 
 ## Docker và biến môi trường

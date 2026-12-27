@@ -44,7 +44,7 @@ Người dùng, chủ sân và Admin đều xem được tài khoản đang đă
 | Đăng nhập | Gửi số điện thoại hoặc email (email chỉ tài khoản mẫu mới có). Sai 5 lần thì khóa 15 phút, đếm chung cho số điện thoại và email. Không nói rõ sai tài khoản hay sai mật khẩu | `INVALID_CREDENTIALS`, `LOGIN_LOCKED` |
 | Quên mật khẩu | Số phải có tài khoản; đặt lại xong thì mọi phiên bị đăng xuất | `ACCOUNT_NOT_FOUND` |
 | Đổi mật khẩu | Phải đúng mật khẩu hiện tại; các thiết bị khác bị đăng xuất | `INVALID_CREDENTIALS` |
-| Phiên đăng nhập | Mã truy cập (access token) sống 15 phút; mã gia hạn (refresh token) sống 30 ngày và chỉ dùng một lần, dùng lại thì bị đăng xuất | `SESSION_EXPIRED` |
+| Phiên đăng nhập | Mã truy cập (access token) sống 15 phút; mã gia hạn (refresh token) sống 30 ngày và chỉ dùng một lần, dùng lại thì bị đăng xuất, kể cả khi hai lần dùng cùng lúc | `SESSION_EXPIRED` |
 | Hồ sơ | Tên 2 đến 50 ký tự; khu vực phải có trong danh mục; vị trí là thủ môn, hậu vệ, tiền vệ hoặc tiền đạo | `AREA_NOT_FOUND`, `USER_NOT_FOUND` |
 | Xóa tài khoản | Chủ sân còn lượt đặt chưa đá thì chưa xóa được. Xóa xong thì xóa dữ liệu cá nhân, số điện thoại đăng ký lại được | `BOOKINGS_AFFECTED` |
 

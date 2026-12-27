@@ -1,0 +1,372 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Business parameters (hold time, deposit limits...) that can change without a deploy.
+model SystemConfig {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("system_configs")
+}
+
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DELETED
+}
+
+enum PlayerPosition {
+  GOALKEEPER
+  DEFENDER
+  MIDFIELDER
+  FORWARD
+}
+
+enum MapsStatus {
+  FOUND
+  NOT_FOUND
+}
+
+enum OwnerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Province {
+  id    String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name  String @unique
+  areas Area[]
+
+  @@map("provinces")
+}
+
+/// Familiar district names. An area groups several wards.
+model Area {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provinceId String   @map("province_id") @db.Uuid
+  name       String
+  sortOrder  Int      @map("sort_order")
+  province   Province @relation(fields: [provinceId], references: [id])
+  users      User[]
+  wards      Ward[]
+
+  @@unique([provinceId, name])
+  @@map("areas")
+}
+
+model User {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// E.164. Null only after the account is deleted, so the number can register again.
+  phone             String?         @unique
+  /// Lower case. Second way to sign in; only set by the sample data for now.
+  email             String?         @unique
+  passwordHash      String?         @map("password_hash")
+  role              Role            @default(USER)
+  status            UserStatus      @default(ACTIVE)
+  name              String?
+  avatarKey         String?         @map("avatar_key")
+  areaId            String?         @map("area_id") @db.Uuid
+  preferredPosition PlayerPosition? @map("preferred_position")
+  termsAcceptedAt   DateTime?       @map("terms_accepted_at") @db.Timestamptz(3)
+  dataConsentAt     DateTime?       @map("data_consent_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  area              Area?           @relation(fields: [areaId], references: [id])
+  refreshTokens     RefreshToken[]
+  ownerRequests     OwnerRequest[]
+  auditLogs         AuditLog[]
+  venue             Venue?
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// One family per login. Reusing a rotated token revokes the whole family.
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model OwnerRequest {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String             @map("user_id") @db.Uuid
+  venueName       String             @map("venue_name")
+  address         String
+  googlePlaceId   String?            @map("google_place_id")
+  mapsStatus      MapsStatus         @map("maps_status")
+  status          OwnerRequestStatus @default(PENDING)
+  phoneVerifiedAt DateTime?          @map("phone_verified_at") @db.Timestamptz(3)
+  verifyNote      String?            @map("verify_note")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user            User               @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([googlePlaceId])
+  @@map("owner_requests")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @map("entity_id") @db.Uuid
+  before    Json?
+  after     Json?
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor     User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
+
+/// Current ward, commune or special zone. `code` is the official administrative code.
+model Ward {
+  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code   Int     @unique
+  areaId String  @map("area_id") @db.Uuid
+  name   String
+  area   Area    @relation(fields: [areaId], references: [id])
+  venues Venue[]
+
+  @@index([areaId])
+  @@map("wards")
+}
+
+enum PitchStatus {
+  ACTIVE
+  MAINTENANCE
+}
+
+enum DayType {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+  HOLIDAY
+}
+
+/// Created when an admin approves the owner, then filled in by the owner.
+model Venue {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String                @unique @map("owner_id") @db.Uuid
+  businessName     String?               @map("business_name")
+  contactPhone     String?               @map("contact_phone")
+  name             String
+  address          String
+  wardId           String?               @map("ward_id") @db.Uuid
+  /// Pinned by the owner, never copied from Google Maps.
+  lat              Float?
+  lng              Float?
+  googlePlaceId    String                @map("google_place_id")
+  amenities        String[]              @default([])
+  allowedDurations Int[]                 @default([]) @map("allowed_durations")
+  isVisible        Boolean               @default(false) @map("is_visible")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner            User                  @relation(fields: [ownerId], references: [id])
+  ward             Ward?                 @relation(fields: [wardId], references: [id])
+  images           VenueImage[]
+  hours            VenueHours[]
+  pitches          Pitch[]
+  priceRules       PriceRule[]
+  depositSettings  VenueDepositSettings?
+
+  @@index([wardId])
+  @@map("venues")
+}
+
+model VenueImage {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId    String   @map("venue_id") @db.Uuid
+  storageKey String   @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  venue      Venue    @relation(fields: [venueId], references: [id])
+
+  @@index([venueId])
+  @@map("venue_images")
+}
+
+/// Minutes from midnight of the opening day. Above 1440 means after midnight.
+model VenueHours {
+  venueId     String  @map("venue_id") @db.Uuid
+  weekday     DayType
+  openMinute  Int     @map("open_minute")
+  closeMinute Int     @map("close_minute")
+  venue       Venue   @relation(fields: [venueId], references: [id])
+
+  @@id([venueId, weekday])
+  @@map("venue_hours")
+}
+
+model VenueDepositSettings {
+  venueId           String   @id @map("venue_id") @db.Uuid
+  depositPercent    Int      @map("deposit_percent")
+  cancelBeforeHours Int      @map("cancel_before_hours")
+  bankBin           String   @map("bank_bin")
+  /// Encrypted by EncryptionService.
+  bankAccountNumber String   @map("bank_account_number")
+  bankAccountName   String   @map("bank_account_name")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  venue             Venue    @relation(fields: [venueId], references: [id])
+
+  @@map("venue_deposit_settings")
+}
+
+model Pitch {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId      String           @map("venue_id") @db.Uuid
+  name         String
+  /// Players per side: 5, 7 or 11.
+  type         Int
+  status       PitchStatus      @default(ACTIVE)
+  isCombined   Boolean          @default(false) @map("is_combined")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  venue        Venue            @relation(fields: [venueId], references: [id])
+  components   PitchComponent[] @relation("combined")
+  partOf       PitchComponent[] @relation("component")
+  bookings     Booking[]
+  blocks       PitchBlock[]
+  /// Time taken on this pitch as physical space.
+  occupancies  Occupancy[]      @relation("unit")
+  /// Time booked or blocked under the name of this pitch.
+  reservations Occupancy[]      @relation("reserved")
+
+  @@unique([venueId, name])
+  @@map("pitches")
+}
+
+model PitchComponent {
+  combinedPitchId  String @map("combined_pitch_id") @db.Uuid
+  componentPitchId String @map("component_pitch_id") @db.Uuid
+  combined         Pitch  @relation("combined", fields: [combinedPitchId], references: [id], onDelete: Cascade)
+  component        Pitch  @relation("component", fields: [componentPitchId], references: [id])
+
+  @@id([combinedPitchId, componentPitchId])
+  @@index([componentPitchId])
+  @@map("pitch_components")
+}
+
+/// Applies to a calendar day: the hours after midnight use the price of the next day.
+model PriceRule {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId      String  @map("venue_id") @db.Uuid
+  pitchType    Int     @map("pitch_type")
+  day          DayType
+  startMinute  Int     @map("start_minute")
+  endMinute    Int     @map("end_minute")
+  pricePerHour Int     @map("price_per_hour")
+  venue        Venue   @relation(fields: [venueId], references: [id])
+
+  @@index([venueId])
+  @@map("price_rules")
+}
+
+model Holiday {
+  date DateTime @id @db.Date
+  name String
+
+  @@map("holidays")
+}
+
+enum BookingSource {
+  WEB
+  WALK_IN
+}
+
+enum BookingStatus {
+  PENDING_DEPOSIT
+  BOOKED
+  COMPLETED
+  NO_SHOW
+  EXPIRED
+  CANCELLED
+}
+
+model Booking {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Short code people can read out loud.
+  code          String        @unique
+  pitchId       String        @map("pitch_id") @db.Uuid
+  source        BookingSource
+  status        BookingStatus
+  customerName  String        @map("customer_name")
+  customerPhone String?       @map("customer_phone")
+  startAt       DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt         DateTime      @map("end_at") @db.Timestamptz(3)
+  /// VND, copied from the price table when the booking is made (QT-07).
+  totalAmount   Int           @map("total_amount")
+  cancelReason  String?       @map("cancel_reason")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pitch         Pitch         @relation(fields: [pitchId], references: [id], onDelete: Restrict)
+  occupancies   Occupancy[]
+
+  @@index([pitchId, startAt])
+  @@map("bookings")
+}
+
+model PitchBlock {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pitchId     String      @map("pitch_id") @db.Uuid
+  startAt     DateTime    @map("start_at") @db.Timestamptz(3)
+  endAt       DateTime    @map("end_at") @db.Timestamptz(3)
+  reason      String
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  pitch       Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  occupancies Occupancy[]
+
+  @@index([pitchId, startAt])
+  @@map("pitch_blocks")
+}
+
+/// One row per physical pitch. An exclusion constraint in SQL forbids overlaps (QT-01).
+model Occupancy {
+  id          String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  unitPitchId String                   @map("unit_pitch_id") @db.Uuid
+  /// The pitch that was booked or blocked. Differs from the unit for a combined pitch.
+  pitchId     String                   @map("pitch_id") @db.Uuid
+  during      Unsupported("tstzrange")
+  bookingId   String?                  @map("booking_id") @db.Uuid
+  blockId     String?                  @map("block_id") @db.Uuid
+  active      Boolean                  @default(true)
+  unit        Pitch                    @relation("unit", fields: [unitPitchId], references: [id], onDelete: Cascade)
+  pitch       Pitch                    @relation("reserved", fields: [pitchId], references: [id], onDelete: Cascade)
+  booking     Booking?                 @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  block       PitchBlock?              @relation(fields: [blockId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([blockId])
+  @@index([pitchId])
+  @@map("occupancies")
+}

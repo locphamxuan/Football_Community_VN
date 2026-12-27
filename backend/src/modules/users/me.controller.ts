@@ -38,7 +38,8 @@ export class MeController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Xem hồ sơ của tôi' })
+  @Roles(Role.USER, Role.OWNER, Role.ADMIN)
+  @ApiOperation({ summary: 'Xem tài khoản đang đăng nhập' })
   @ApiOkResponse({ type: ProfileResponse })
   async getProfile(@CurrentUser() { id }: AuthUser): Promise<ProfileResponse> {
     const user = await this.users.findActiveById(id);

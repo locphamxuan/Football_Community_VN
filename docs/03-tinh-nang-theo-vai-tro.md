@@ -38,7 +38,7 @@ Người dùng, chủ sân và Admin đều xem được tài khoản đang đă
 
 | Việc | Điều kiện | Mã lỗi khi sai |
 | --- | --- | --- |
-| Gửi OTP | Cách nhau 60 giây, tối đa 5 lần mỗi giờ cho một số và 30 lần mỗi giờ cho một mạng (IP) | `OTP_LIMIT_REACHED` |
+| Gửi OTP | Cách nhau 60 giây, tối đa 5 lần mỗi giờ cho một số và 30 lần mỗi giờ cho một mạng (IP). Giới hạn theo số chỉ tính mã đã gửi; giới hạn theo mạng tính cả lần bị từ chối | `OTP_LIMIT_REACHED` |
 | Nhập OTP | 6 số, sống 5 phút, sai 5 lần thì hủy mã; mã đăng ký không dùng để đặt lại mật khẩu | `OTP_INCORRECT`, `OTP_EXPIRED` |
 | Đăng ký | Số chưa có tài khoản; mật khẩu 8 đến 128 ký tự; bắt buộc đồng ý cả điều khoản và cách dùng dữ liệu cá nhân | `PHONE_ALREADY_REGISTERED` |
 | Đăng nhập | Gửi số điện thoại hoặc email (email chỉ tài khoản mẫu mới có). Sai 5 lần thì khóa 15 phút, đếm chung cho số điện thoại và email. Không nói rõ sai tài khoản hay sai mật khẩu | `INVALID_CREDENTIALS`, `LOGIN_LOCKED` |

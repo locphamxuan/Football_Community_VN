@@ -107,6 +107,13 @@ describe('auth', () => {
       await client.requestOtp().expect(429);
     });
 
+    it('lets people reset the password right after hearing the phone is taken', async () => {
+      const client = await signUp(app);
+      await client.skipResendWait();
+      await client.requestOtp('REGISTER').expect(409);
+      await client.requestOtp('RESET_PASSWORD').expect(200);
+    });
+
     it('limits sending per IP', async () => {
       const client = new Client(app);
       await client.redis.set(`otp-limit:ip:${client.ip}`, 30, 'EX', 3600);

@@ -27,7 +27,7 @@ export class AuthService {
   ) {}
 
   async requestOtp({ phone, purpose }: RequestOtpDto, ip: string): Promise<void> {
-    await this.otp.assertCanSend(phone, ip);
+    await this.otp.assertIpCanAsk(ip);
     const user = await this.users.findByPhone(phone);
     if (purpose === OtpPurpose.REGISTER && user) throw phoneTaken();
     if (purpose === OtpPurpose.RESET_PASSWORD && !user) throw this.accountNotFound();

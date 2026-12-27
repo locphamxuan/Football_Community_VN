@@ -35,7 +35,6 @@ const envSchema = z
     MAPS_PROVIDER: z.enum(['fake', 'google']),
     GOOGLE_MAPS_API_KEY: z.string().optional(),
     SMS_PROVIDER: z.enum(['fake']),
-    WEATHER_PROVIDER: z.enum(['fake']),
     STORAGE_PROVIDER: z.enum(['local']),
     UPLOAD_DIR: z.string().default('uploads'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),

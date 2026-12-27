@@ -16,7 +16,6 @@ export const TEST_ENV = {
   PAYMENT_PROVIDER: 'fake',
   MAPS_PROVIDER: 'fake',
   SMS_PROVIDER: 'fake',
-  WEATHER_PROVIDER: 'fake',
   STORAGE_PROVIDER: 'local',
   UPLOAD_DIR: path.join(tmpdir(), 'football-test-uploads'),
   // Lets each test use its own client IP through X-Forwarded-For.

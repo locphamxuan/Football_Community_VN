@@ -1,20 +1,55 @@
-# Kỹ thuật backend
+# Kỹ thuật: dùng gì và để làm gì
 
-Tab này dành cho người code và Claude Code. Nghiệp vụ, mã yêu cầu (SB, DS, QT...) và kịch bản nghiệm thu nằm ở tab Bản cơ bản. Nếu hai tab khác nhau, nghiệp vụ theo tab Bản cơ bản, cách làm theo tab này. Frontend chưa khai báo, backend chỉ cung cấp API và WebSocket. Không làm gì thuộc tab Giai đoạn sau.
+Dành cho người code. Nghiệp vụ theo [03-tinh-nang-theo-vai-tro.md](03-tinh-nang-theo-vai-tro.md), cách làm theo file này. Frontend chưa khai báo, backend chỉ cung cấp API và WebSocket. Cách chạy trên máy nằm ở [backend/README.md](../backend/README.md).
 
-## Công nghệ
+## Giải thích từ kỹ thuật
 
-| Phần | Dùng gì | Trạng thái |
+| Từ | Nghĩa dễ hiểu |
+| --- | --- |
+| API | Các địa chỉ để giao diện gửi yêu cầu và lấy dữ liệu từ máy chủ |
+| Webhook | Tin báo payOS tự gửi tới máy chủ khi có tiền vào |
+| Job, worker | Việc chạy ngầm, và chương trình chuyên làm các việc đó |
+| WebSocket | Đường kết nối luôn mở, để màn hình tự cập nhật mà không cần tải lại |
+| Transaction | Nhóm thao tác dữ liệu: hoặc xong hết, hoặc không ghi gì |
+| Migration | File ghi lại từng lần đổi cấu trúc cơ sở dữ liệu |
+| Access token, refresh token | Mã chứng minh đã đăng nhập, và mã để xin mã mới khi hết hạn |
+| Băm | Biến mật khẩu thành chuỗi không đọc ngược lại được |
+| Bản giả lập | Phần thay thế dịch vụ thật khi chạy thử, không tốn tiền, không cần khóa |
+| Pooler | Cổng dùng chung kết nối tới cơ sở dữ liệu, để nhiều yêu cầu cùng lúc không bị nghẽn |
+| Staging, production | Nơi chạy thử trước khi ra mắt, và nơi chạy thật |
+
+## Công nghệ và mục đích
+
+### Đang dùng
+
+| Công nghệ | Dùng để làm gì | Vì sao chọn |
 | --- | --- | --- |
-| Backend | NestJS, TypeScript bật strict, Node.js bản LTS | Đã chốt |
-| Cơ sở dữ liệu | PostgreSQL trên Neon; Postgres trong Docker khi chạy máy cá nhân và chạy test | Đã chốt |
-| WebSocket | Socket.IO, dùng Redis để đồng bộ giữa nhiều tiến trình | Đã chốt Redis |
-| Job chạy nền | BullMQ trên Redis | Đã chốt Redis, đề xuất BullMQ |
-| Thanh toán | payOS, thư viện `@payos/node` bản 2 | Đã chốt |
-| Đóng gói | Docker, Docker Compose | Đã chốt |
-| ORM | Prisma, migration SQL viết tay cho ràng buộc chống trùng giờ | Đề xuất |
-| Tài liệu API | OpenAPI sinh từ NestJS, tại `/docs` | Đề xuất |
-| SMS, lưu ảnh | Viết qua interface, dùng bản giả lập trước | Chưa chọn nhà cung cấp |
+| Node.js 24, TypeScript strict | Chạy và viết toàn bộ backend | Kiểu chặt nên bắt lỗi sai tiền, sai thời gian ngay khi biên dịch |
+| NestJS 12 | Bộ khung để viết máy chủ: chia phần, phân quyền, kiểm tra dữ liệu gửi lên | Có sẵn cách sắp xếp cho dự án nhiều phần, dùng chung cho API, WebSocket và việc chạy ngầm |
+| PostgreSQL 17 (Neon khi lên production) | Lưu mọi dữ liệu thật: tài khoản, sân, lịch, tiền | Tự chặn trùng giờ ngay trong cơ sở dữ liệu (ràng buộc `EXCLUDE`), code có lỗi cũng không bán trùng |
+| Prisma 7 | Truy vấn có kiểu và quản lý migration | Đổi cấu trúc bảng có lịch sử; vẫn viết SQL tay được cho ràng buộc chống trùng giờ |
+| Redis 8 | Hiện nay: lưu OTP, đếm số lần gửi OTP, khóa đăng nhập. Sau này: hàng đợi job và đồng bộ WebSocket | Dữ liệu tạm tự hết hạn, đếm chính xác khi nhiều yêu cầu cùng lúc |
+| zod | Kiểm tra biến môi trường lúc khởi động | Thiếu cấu hình thì dừng ngay, không chạy sai |
+| class-validator, class-transformer | Kiểm tra dữ liệu gửi lên API | Đi kèm NestJS, khai báo một lần dùng cho cả kiểm tra lẫn tài liệu API |
+| Argon2id | Băm mật khẩu | Chống dò mật khẩu tốt khi lộ dữ liệu |
+| JWT | Access token | Kiểm tra được mà không cần đọc bảng phiên |
+| Swagger (OpenAPI), tại `/docs` | Danh sách API cho frontend đọc và gọi thử | Sinh từ code nên luôn khớp |
+| Google Maps | Kiểm tra sân có thật và lấy số điện thoại để Admin gọi | Nguồn địa điểm đầy đủ nhất; khi phát triển dùng bản giả lập |
+| Docker, Docker Compose | Đóng gói API, worker và chạy cả hệ thống trên máy | Một lệnh là chạy, không cần khóa thật |
+| Vitest, Supertest | Test đơn vị và test tích hợp trên Postgres, Redis thật | Bắt được lỗi trùng giờ, chạy song song |
+| ESLint, Prettier, knip | Kiểm tra chất lượng, định dạng, code thừa | Gộp trong `npm run check` |
+| GitHub Actions | Chạy toàn bộ kiểm tra ở mỗi lần push | Phát hiện lỗi trước khi merge |
+
+### Sẽ thêm khi tới bước
+
+| Công nghệ | Dùng để làm gì | Bước |
+| --- | --- | --- |
+| BullMQ (trên Redis) | Job chạy nền: hết hạn giữ chỗ, xử lý webhook, hoàn và chuyển cọc, nhắc lịch | 5 |
+| payOS, `@payos/node` bản 2 | Thu cọc bằng mã QR, hoàn và chuyển cọc | 5 dùng bản giả lập, 10 dùng thật |
+| Socket.IO (đồng bộ qua Redis) | Lịch sân tự cập nhật, báo có tiền, chat | 7, 8 |
+| Thông báo đẩy của trình duyệt (VAPID) | Báo khi không mở web | 7 |
+| Dịch vụ SMS | Gửi OTP và báo kết quả cho guest. Hiện dùng bản giả lập | Chọn trước bước 10 |
+| Nơi lưu ảnh | Hiện lưu trên ổ đĩa của máy chủ | Chọn trước bước 10 |
 
 ## Kiến trúc
 
@@ -63,7 +98,7 @@ Module không đọc bảng của module khác, chỉ gọi qua service. Riêng 
 
 | Bảng | Cột chính |
 | --- | --- |
-| `users` | phone (duy nhất), password\_hash, role (USER, OWNER, ADMIN), name, avatar\_key, area\_id, preferred\_position, status, terms\_accepted\_at, data\_consent\_at; xóa tài khoản thì giữ dòng, xóa dữ liệu cá nhân |
+| `users` | phone (duy nhất), email (duy nhất, chỉ tài khoản mẫu có), password\_hash, role (USER, OWNER, ADMIN), name, avatar\_key, area\_id, preferred\_position, status, terms\_accepted\_at, data\_consent\_at; xóa tài khoản thì giữ dòng, xóa dữ liệu cá nhân |
 | `refresh_tokens` | user\_id, family\_id (một lần đăng nhập), token\_hash, expires\_at, revoked\_at |
 | `owner_requests` | user\_id, venue\_name, address, google\_place\_id, maps\_status, phone\_verified\_at, verify\_note, status |
 | `provinces`, `wards`, `areas` | danh mục hành chính; `areas` là khu vực theo tên quận, huyện quen dùng, gồm nhiều phường. Nạp sẵn 168 phường, xã, đặc khu của TP. Hồ Chí Minh theo Nghị quyết 1685/NQ-UBTVQH15, chia vào 38 khu vực; đơn vị ghép từ nhiều quận thì xếp theo phần lớn các phường cũ |
@@ -216,8 +251,9 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 
 | Đường dẫn | Ai | Yêu cầu |
 | --- | --- | --- |
-| `POST /auth/otp`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/reset`, `/auth/password/change` | G, U, O, A | TK-01, TK-02 |
-| `GET, PATCH, DELETE /me`, `PUT /me/avatar` | U, O | TK-04, TK-05 |
+| `POST /auth/otp`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/reset`, `/auth/password/change` | G, U, O, A | TK-01, TK-02; đăng nhập nhận `phone` hoặc `email` |
+| `GET /me` | U, O, A | TK-04; Admin chỉ xem được tài khoản của mình |
+| `PATCH, DELETE /me`, `PUT /me/avatar` | U, O | TK-04, TK-05 |
 | `POST /me/owner-request` | U | TK-06 |
 | `GET /me/owner-request` | U, O | TK-06 |
 | `GET /areas`, `GET /venues`, `GET /venues/{id}`, `GET /venues/{id}/availability` | G, U | SB-01 đến SB-05; lọc còn trống cần giờ đá và thời lượng |
@@ -249,6 +285,7 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 - Đường dẫn tra cứu của guest dùng chuỗi ngẫu nhiên ít nhất 128 bit, chỉ lưu bản băm.
 - Số tài khoản ngân hàng được mã hóa khi lưu, khi hiển thị chỉ hiện 4 số cuối.
 - Tài khoản Admin đầu tiên tạo bằng lệnh `seed:admin`, không có API đăng ký Admin.
+- Tài khoản mẫu có mật khẩu công khai, nên lệnh `seed:sample` chỉ chạy khi `NODE_ENV=development`.
 - Dùng lại refresh token đã đổi thì hủy cả phiên đăng nhập đó. Đổi hoặc đặt lại mật khẩu thì hủy mọi phiên.
 - Khóa bí mật chỉ nằm trong biến môi trường, không đưa vào git.
 
@@ -295,11 +332,25 @@ VAPID_PRIVATE_KEY=
 
 - Test tích hợp chạy trên Postgres và Redis thật trong Docker, không giả lập cơ sở dữ liệu.
 - Bắt buộc có test cho: 100 yêu cầu cùng giữ sân cuối cùng chỉ một người được (PC-03); sân ghép khóa sân thành phần; webhook lặp, sai chữ ký, thiếu, thừa và về trễ; hủy trước và sau mốc; lệnh chi hết thời gian chờ không bị chuyển hai lần; ví chi thiếu tiền; chủ sân này không xem được dữ liệu chủ sân khác.
-- Mỗi kịch bản nghiệm thu ở tab Bản cơ bản có ít nhất một test e2e.
+- Mỗi kịch bản nghiệm thu ở [03-tinh-nang-theo-vai-tro.md](03-tinh-nang-theo-vai-tro.md#kịch-bản-nghiệm-thu) có ít nhất một test e2e.
 - GitHub Actions (`.github/workflows/backend.yml`) chạy toàn bộ kiểm tra và khởi động thử image Docker ở mỗi lần push. Chưa tự triển khai vì chưa chọn nơi chạy production.
 - Bản giả lập payOS phải mô phỏng được: trả đủ, thiếu, thừa, trễ, webhook lặp, lệnh chi thành công, thất bại và treo.
 
-## Thứ tự giao cho Claude Code
+### Yêu cầu phi chức năng
+
+| Mã | Nhóm | Yêu cầu |
+| --- | --- | --- |
+| PC-01 | Tốc độ | 95% lượt tìm sân trả kết quả dưới 2 giây với 1.000 người dùng cùng lúc |
+| PC-02 | Thời gian thực | 95% tin nhắn và lượt đặt mới tới người nhận đang mở web dưới 1 giây |
+| PC-03 | Chính xác | 100 yêu cầu đồng thời cho sân con cuối cùng còn trống chỉ có đúng một người giữ được chỗ |
+| PC-04 | Sẵn sàng | 99,5% mỗi tháng; bảo trì ngoài khung 16 đến 23 giờ |
+| PC-05 | Thiết bị | Dùng tốt từ màn hình rộng 360 px; hai phiên bản mới nhất của Chrome, Safari, Edge |
+| PC-06 | Bảo mật | HTTPS toàn bộ, mật khẩu băm, kiểm tra quyền trên từng đối tượng, giới hạn số lần gửi OTP |
+| PC-07 | Tiền | 95% lượt đặt được báo thành công trong 30 giây sau khi ngân hàng báo có tiền; giao dịch không khớp lượt đặt nào thì cảnh báo Admin |
+| PC-08 | Dữ liệu | Sao lưu hằng ngày, giữ 30 ngày; ghi nhật ký mọi thay đổi về lượt đặt và tiền thu |
+| PC-09 | Ngôn ngữ | Tiếng Việt, giờ Việt Nam, tiền VND |
+
+## Thứ tự làm 10 bước
 
 Làm từng bước, mỗi bước một nhánh. Bước sau chỉ bắt đầu khi test của bước trước đã qua.
 
@@ -339,10 +390,6 @@ Cách làm lịch sân (bước 4):
 - Khách ngoài cũng theo giờ mở cửa, thời lượng đã bật và giới hạn 30 ngày; chỉ không bị giới hạn 2 giờ, nên nhập được cả trận đang đá. Khung giờ chưa có giá thì chưa nhập được.
 - Sân con đã từng có lượt đặt thì không xóa được, chỉ chuyển sang bảo trì.
 - Ngưng sân con, đổi giờ mở cửa hoặc chủ sân xóa tài khoản đều bị chặn khi còn lượt đặt chưa đá bị ảnh hưởng (QT-08, TK-05).
-
-Câu lệnh mở đầu gợi ý:
-
-> Đọc toàn bộ tài liệu trong thư mục docs. Chỉ làm bước 1 trong bảng Thứ tự giao cho Claude Code. Trước khi code, nêu kế hoạch và những điểm tài liệu chưa rõ. Viết test cùng lúc với code, chạy test và báo kết quả. Không làm tính năng ở tab Giai đoạn sau.
 
 ## Chưa chọn, chưa cản việc code
 

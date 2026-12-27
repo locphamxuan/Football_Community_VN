@@ -79,9 +79,9 @@ Module không đọc bảng của module khác, chỉ gọi qua service. Riêng 
 | `pitch_blocks` | pitch\_id, start\_at, end\_at, reason |
 | `payment_requests` | booking\_id, order\_code (duy nhất), payment\_link\_id, amount, status, expires\_at |
 | `payment_transactions` | provider\_reference (duy nhất), order\_code, amount, paid\_at, raw\_payload, match\_status |
-| `deposits` | booking\_id (duy nhất), amount, excess\_amount (phần chuyển thừa), status, review\_reason |
+| `deposits` | booking\_id (duy nhất), amount, status, review\_reason |
 | `payouts` | kind (REFUND, OWNER\_PAYOUT), reference\_id (duy nhất), idempotency\_key (duy nhất), amount, bank\_bin, account\_number, provider\_payout\_id, status, attempt, error |
-| `payout_items` | payout\_id, deposit\_id, amount |
+| `payout_items` | payout\_id, deposit\_id hoặc payment\_request\_id (tiền không được nhận làm cọc), amount |
 | `complaints`, `complaint_messages` | booking\_id, category, assignee (OWNER, ADMIN), status, resolution; nội dung trả lời và ảnh |
 | `teams`, `team_members`, `team_invites` | theo DB-01 đến DB-09 |
 | `chat_rooms`, `chat_messages`, `chat_reads` | phòng gắn với đội hoặc lượt đặt; `client_message_id` duy nhất trong phòng để không gửi trùng |
@@ -123,8 +123,8 @@ Các bước khi bấm Đặt sân, trong một transaction:
 
 | Lượt đặt | Chuyển sang | Khi nào |
 | --- | --- | --- |
-| `PENDING_DEPOSIT` | `BOOKED` | Webhook báo đủ tiền cọc, hoặc hỏi lại payOS thấy đã đủ |
-| `PENDING_DEPOSIT` | `EXPIRED` | Quá 10 phút chưa đủ cọc |
+| `PENDING_DEPOSIT` | `BOOKED` | Webhook báo nhận đúng số tiền cọc, hoặc hỏi lại payOS thấy đã đúng |
+| `PENDING_DEPOSIT` | `EXPIRED` | Quá 10 phút chưa trả đúng số tiền cọc |
 | `PENDING_DEPOSIT` | `CANCELLED` | Khách tự hủy khi chờ cọc; tiền về sau đó thì hoàn 100% |
 | `EXPIRED` | `BOOKED` | Tiền về trễ và giờ đó vẫn trống |
 | `BOOKED` | `CANCELLED` | Khách hủy hoặc chủ sân hủy |
@@ -162,13 +162,14 @@ Mọi lần chuyển trạng thái đi qua một hàm duy nhất, khóa dòng b�
 
 | Tiền nhận được | Xử lý |
 | --- | --- |
-| Đủ | Lượt đặt thành `BOOKED`, cọc thành `HOLDING` |
+| Đúng số tiền | Lượt đặt thành `BOOKED`, cọc thành `HOLDING` |
 | Thiếu | Báo số còn thiếu; hết giờ vẫn thiếu thì hoàn lại (QT-27) |
-| Thừa | `BOOKED`, phần thừa trừ vào tiền sân (QT-27) |
-| Về trễ, giờ còn trống | Ghi lại `occupancies`, thành `BOOKED` (QT-17) |
+| Thừa | Giữ `PENDING_DEPOSIT`, báo ngay cho khách, hoàn 100% số đã nhận; còn giờ giữ chỗ thì tạo `payment_requests` mới với `order_code` mới (QT-27) |
+| Chuyển thêm khi đã `BOOKED` | Hoàn khoản chuyển thêm, lượt đặt giữ nguyên (QT-27) |
+| Về trễ, đúng số tiền, giờ còn trống | Ghi lại `occupancies`, thành `BOOKED` (QT-17) |
 | Về trễ, giờ đã có người | Hoàn 100% (QT-17) |
 
-Phần thừa ghi ở `excess_amount`, đi cùng khoản cọc khi hoàn 100% hoặc khi khách đến đá. Riêng khi khách hủy sau mốc hủy hoặc không đến, phần thừa hoàn cho khách bằng một lệnh chi riêng, chủ sân nhận đúng mức cọc. Phần cọc và phần thừa đều chỉ được hoàn hoặc chuyển đúng một lần.
+Chỉ tạo `deposits` khi nhận đúng số tiền, nên khoản cọc luôn bằng mức cọc đã chụp lúc đặt. Mã QR đã có sẵn số tiền, nhưng chưa có tài liệu payOS nào xác nhận họ tự từ chối giao dịch sai số tiền (cần hỏi payOS trước bước 10), nên máy chủ luôn phải kiểm tra. Tiền không được nhận làm cọc thì hoàn theo từng `payment_requests`, mỗi khoản đúng một lần.
 
 ### Hoàn cọc và chuyển cọc
 

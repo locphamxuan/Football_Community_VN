@@ -325,11 +325,11 @@ Mọi quy tắc được kiểm tra ở máy chủ. Các con số là đề xu�
 | QT-10 | Một người tham gia tối đa 5 đội và làm trưởng tối đa 2 đội |
 | QT-25 | Guest chỉ được giữ chỗ sau khi OTP đúng; đang nhập OTP thì chưa giữ chỗ |
 | QT-26 | Mọi lượt đặt trên web đều phải trả cọc, ở mọi sân, đặt nguyên sân hay ghép đối; chủ sân không tắt được. Khách ngoài do chủ sân tự nhập thì không cần |
-| QT-15 | Lượt đặt chỉ thành Đã đặt khi máy chủ nhận được báo có tiền, hoặc hỏi lại đối tác thanh toán và thấy đã đủ tiền; không dựa vào màn hình của người đặt |
+| QT-15 | Lượt đặt chỉ thành Đã đặt khi máy chủ nhận được báo có tiền, hoặc hỏi lại đối tác thanh toán và thấy đã nhận đúng số tiền cọc; không dựa vào màn hình của người đặt |
 | QT-16 | Một giao dịch được báo nhiều lần chỉ ghi nhận một lần |
 | QT-17 | Tiền về sau khi hết giờ giữ chỗ: khung giờ còn trống thì vẫn đặt thành công, đã có người khác thì hoàn 100% cọc |
 | QT-22 | Tiền lưu bằng số nguyên VND; phần cọc lẻ làm tròn lên 1.000 đồng |
-| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì phần thừa trừ vào tiền sân; khách hủy sau mốc hủy hoặc không đến thì phần thừa hoàn cho khách, chủ sân nhận đúng mức cọc |
+| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì không nhận: chưa tính là đã đặt, báo ngay cho người đặt và hoàn lại toàn bộ số đã chuyển; còn giờ giữ chỗ thì được trả lại bằng mã QR mới. Tiền chuyển thêm sau khi đã đặt thành công cũng được hoàn lại, lượt đặt giữ nguyên |
 | QT-31 | Hủy trước mốc hủy của sân thì hoàn 100% cọc, sau mốc thì cọc thuộc về chủ sân. Đặt sân khi đã qua mốc hủy thì phải báo rõ là không được hoàn nếu hủy. Khách tự hủy được khi đang Chờ cọc: nhả chỗ ngay, tiền đã chuyển thiếu hoặc về sau đó thì hoàn 100% |
 | QT-33 | Cọc chỉ được chuyển cho chủ sân sau khi hết giờ đá; mỗi khoản cọc chỉ hoàn hoặc chuyển đúng một lần |
 | QT-35 | Khiếu nại về sân gửi được đến 7 ngày sau giờ đá và do chủ sân giải quyết, Admin không phân xử. Khiếu nại này không làm dừng việc chuyển cọc |
@@ -421,6 +421,7 @@ Phần này cần luật sư xác nhận trước khi ra mắt.
 - [ ] Đặt sân 7 ghép từ hai sân 5: cả hai sân 5 hiện đã đầy trong giờ đó.
 - [ ] Người đặt không trả cọc trong 10 phút: người đặt được báo mất chỗ, khung giờ trống lại.
 - [ ] Cọc về trễ khi khung giờ đã có người khác: người đặt được báo không còn sân, hệ thống hoàn đủ khoản cọc.
+- [ ] Khách chuyển thừa tiền cọc: chưa tính là đã đặt, khách được báo ngay và được hoàn toàn bộ; quét mã QR mới, trả đúng số tiền thì đặt thành công.
 - [ ] Ngân hàng báo cùng một giao dịch hai lần: hệ thống chỉ ghi nhận một lần.
 - [ ] Chủ sân hủy một giờ đã đặt: người đặt nhận thông báo kèm lý do và được hoàn 100% cọc.
 - [ ] Chủ sân chưa khai báo mức cọc, mốc hủy hoặc tài khoản nhận tiền: không bật hiển thị được cụm sân.

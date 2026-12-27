@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional } from 'class-validator';
+import { IsIn } from 'class-validator';
+import { AnyOf, OptionalDay, SearchText } from '../../common/pagination/filters.js';
 import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import { IsTrimmedText } from '../../common/validation/field.decorators.js';
 import { MapsStatus, OwnerRequestStatus } from '../../generated/prisma/enums.js';
@@ -49,10 +50,20 @@ export class ListOwnerRequestsQuery extends PageQuery {
   @IsIn(OWNER_REQUEST_SORTS)
   sortBy: (typeof OWNER_REQUEST_SORTS)[number] = 'createdAt';
 
-  @ApiPropertyOptional({ enum: OwnerRequestStatus })
-  @IsOptional()
-  @IsEnum(OwnerRequestStatus)
-  status?: OwnerRequestStatus;
+  @SearchText('Venue name, address, or name or phone of the sender')
+  q?: string;
+
+  @AnyOf(OwnerRequestStatus)
+  status?: OwnerRequestStatus[];
+
+  @AnyOf(MapsStatus)
+  mapsStatus?: MapsStatus[];
+
+  @OptionalDay('First day the request was sent')
+  from?: string;
+
+  @OptionalDay('Last day the request was sent, included')
+  to?: string;
 }
 
 export class AdminOwnerRequestResponse {

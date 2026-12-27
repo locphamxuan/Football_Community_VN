@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { SearchText } from '../../common/pagination/filters.js';
 import { PageInfo, PageQuery } from '../../common/pagination/pagination.js';
 import { IsDay, IsInstant } from '../../common/validation/field.decorators.js';
 import { PITCH_TYPES } from '../venues/pitches.dto.js';
@@ -29,6 +30,9 @@ export class SearchVenuesQuery extends PageQuery {
   @IsOptional()
   @IsIn(VENUE_SORTS)
   sortBy?: (typeof VENUE_SORTS)[number];
+
+  @SearchText('Venue name or address')
+  q?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

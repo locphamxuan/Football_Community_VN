@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addDays, toVietnamTime } from '../../src/common/time/clock.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { type Client, newVenue, signInAdmin, signUp } from './client.js';
 import { createApp } from './create-app.js';
@@ -116,6 +117,31 @@ describe('owner requests', () => {
     await client.send('get', url).expect(403);
     await admin.send('get', '/admin/owner-requests?pageSize=1000').expect(400);
     await admin.send('get', '/admin/owner-requests?page=99999999999999').expect(400);
+  });
+
+  it('filters by text, phone, status and day', async () => {
+    const sender = await signUp(app);
+    const venue = newVenue();
+    const id = await submit(sender, venue);
+    const find = async (query: object) => {
+      const res = await admin
+        .send('get', '/admin/owner-requests')
+        .query({ pageSize: 100, sortOrder: 'desc', ...query })
+        .expect(200);
+      return (res.body as { items: { id: string }[] }).items.map((request) => request.id);
+    };
+    const today = toVietnamTime(new Date()).date;
+
+    expect(await find({ q: venue.venueName.toUpperCase() })).toEqual([id]);
+    expect(await find({ q: sender.phone })).toEqual([id]);
+    const q = venue.venueName;
+    expect(await find({ q, status: 'PENDING,REJECTED', mapsStatus: 'FOUND' })).toEqual([id]);
+    expect(await find({ q, status: ['APPROVED', 'REJECTED'] })).toEqual([]);
+    expect(await find({ q, mapsStatus: 'NOT_FOUND' })).toEqual([]);
+    expect(await find({ q, from: today, to: today })).toEqual([id]);
+    expect(await find({ q, from: addDays(today, 1) })).toEqual([]);
+    expect(await find({ q, to: addDays(today, -1) })).toEqual([]);
+    await admin.send('get', '/admin/owner-requests?status=PENDING,WRONG').expect(400);
   });
 
   it('sorts requests both ways and rejects unknown sorting', async () => {

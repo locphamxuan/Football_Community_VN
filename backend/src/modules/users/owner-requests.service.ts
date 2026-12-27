@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
+import { containsPhone, containsText, inDays } from '../../common/pagination/filters.js';
 import { type Page, toPage } from '../../common/pagination/pagination.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { OwnerRequest, Prisma } from '../../generated/prisma/client.js';
@@ -70,7 +71,21 @@ export class OwnerRequestsService {
   }
 
   async list(query: ListOwnerRequestsQuery): Promise<Page<AdminOwnerRequestResponse>> {
-    const where = { status: query.status };
+    const { q, status, mapsStatus, from, to } = query;
+    const where: Prisma.OwnerRequestWhereInput = {
+      status: { in: status },
+      mapsStatus: { in: mapsStatus },
+      createdAt: inDays(from, to),
+    };
+    if (q) {
+      const phone = containsPhone(q);
+      where.OR = [
+        { venueName: containsText(q) },
+        { address: containsText(q) },
+        { user: { name: containsText(q) } },
+        ...(phone ? [{ user: { phone } }] : []),
+      ];
+    }
     const [requests, total] = await Promise.all([
       this.prisma.ownerRequest.findMany({
         where,

@@ -366,6 +366,9 @@ describe('schedule', () => {
         'Sân Z',
       ]);
 
+      expect(await names({ q: 'sân đ' })).toEqual(['Sân Đ']);
+      expect(await names({ q: '%' })).toEqual([]);
+
       const paged = { ...onlyThese, pageSize: 2 };
       const last = await search({ ...paged, page: 2 }).expect(200);
       expect(last.body).toMatchObject({

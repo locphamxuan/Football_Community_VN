@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
+import { escapeLike } from '../../common/pagination/filters.js';
 import { type Page, toPage } from '../../common/pagination/pagination.js';
 import {
   DAY_MINUTES,
@@ -175,8 +176,12 @@ export class SearchService {
   }
 
   private filters(query: SearchVenuesQuery): Prisma.Sql[] {
-    const { provinceId, areaId, wardId, pitchType, minPrice, maxPrice } = query;
+    const { q, provinceId, areaId, wardId, pitchType, minPrice, maxPrice } = query;
     const filters = [Prisma.sql`v.is_visible`];
+    if (q) {
+      const pattern = `%${escapeLike(q)}%`;
+      filters.push(Prisma.sql`(v.name ILIKE ${pattern} OR v.address ILIKE ${pattern})`);
+    }
     if (provinceId) filters.push(Prisma.sql`a.province_id = ${provinceId}::uuid`);
     if (areaId) filters.push(Prisma.sql`a.id = ${areaId}::uuid`);
     if (wardId) filters.push(Prisma.sql`w.id = ${wardId}::uuid`);

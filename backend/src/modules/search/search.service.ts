@@ -6,14 +6,17 @@ import {
   MINUTE_MS,
   nextWeekday,
   previousWeekday,
+  STEP_MINUTES,
   type TimeRange,
   toVietnamTime,
+  type Weekday,
 } from '../../common/time/clock.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { FileStorage } from '../../integrations/storage/file.storage.js';
 import { OccupanciesService } from '../occupancies/occupancies.service.js';
 import { SystemConfigService } from '../system-config/system-config.service.js';
+import { MAX_PRICE } from '../venues/prices.dto.js';
 import { calculatePrice } from '../venues/pricing.js';
 import { isPitchActive, listSlots, pitchUnits } from '../venues/schedule.js';
 import { VenueReader } from '../venues/venue-reader.service.js';
@@ -33,6 +36,13 @@ interface FoundVenue {
   total: number;
 }
 
+/** A 30-minute part of a match, on its own calendar day. */
+interface MatchStep {
+  weekday: Weekday;
+  minute: number;
+  isHoliday: boolean;
+}
+
 @Injectable()
 export class SearchService {
   constructor(
@@ -47,6 +57,7 @@ export class SearchService {
   async search(query: SearchVenuesQuery): Promise<Page<VenueSummary>> {
     const { startAt, duration } = query;
     let available = Prisma.sql`NULL::boolean`;
+    let steps: MatchStep[] = [];
     if (startAt && duration !== undefined) {
       const window = await this.bookingWindow();
       if (startAt < window.startAt || startAt > window.endAt) {
@@ -57,7 +68,8 @@ export class SearchService {
           window,
         );
       }
-      available = this.availableSql(startAt, duration, query.pitchType);
+      steps = await this.matchSteps(startAt, duration);
+      available = this.availableSql(startAt, duration, this.pitchFilters(query, steps));
     } else if (query.availableOnly) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -66,19 +78,29 @@ export class SearchService {
       );
     }
 
-    const found = await this.prisma.$queryRaw<FoundVenue[]>`
-      SELECT id, distance, is_available AS "isAvailable", count(*) OVER ()::int AS total
+    const matching = Prisma.sql`
       FROM (
         SELECT v.id, v.name, ${this.distanceSql(query)} AS distance, ${available} AS is_available
         FROM venues v
         JOIN wards w ON w.id = v.ward_id
         JOIN areas a ON a.id = w.area_id
-        WHERE ${Prisma.join(this.filters(query), ' AND ')}
+        WHERE ${Prisma.join(this.venueFilters(query, steps), ' AND ')}
       ) candidate
-      ${query.availableOnly ? Prisma.sql`WHERE is_available` : Prisma.empty}
+      ${query.availableOnly ? Prisma.sql`WHERE is_available` : Prisma.empty}`;
+    const found = await this.prisma.$queryRaw<FoundVenue[]>`
+      SELECT id, distance, is_available AS "isAvailable", count(*) OVER ()::int AS total
+      ${matching}
       ORDER BY distance NULLS LAST, name, id
       LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}`;
-    return { items: await this.toSummaries(found), total: found[0]?.total ?? 0 };
+    // A page after the last one has no row to read the total from.
+    const total = found[0]?.total ?? (query.page > 1 ? await this.count(matching) : 0);
+    return { items: await this.toSummaries(found), total };
+  }
+
+  private async count(matching: Prisma.Sql): Promise<number> {
+    const [row] = await this.prisma.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS total ${matching}`;
+    return row?.total ?? 0;
   }
 
   /** SB-04. */
@@ -99,7 +121,7 @@ export class SearchService {
         type,
         count: venue.pitches.filter((pitch) => pitch.type === type).length,
       })),
-      prices: venue.priceRules.map(toPriceDto),
+      prices: venue.priceRules.filter(({ pitchType }) => types.includes(pitchType)).map(toPriceDto),
       depositPercent: venue.depositSettings?.depositPercent ?? null,
       cancelBeforeHours: venue.depositSettings?.cancelBeforeHours ?? null,
     };
@@ -154,25 +176,71 @@ export class SearchService {
     };
   }
 
-  private filters(query: SearchVenuesQuery): Prisma.Sql[] {
-    const { provinceId, areaId, wardId, pitchType, minPrice, maxPrice } = query;
+  /** The parts of a match that can have different prices. */
+  private async matchSteps(startAt: Date, duration: number): Promise<MatchStep[]> {
+    const holidays = await this.venues.getHolidays();
+    return Array.from({ length: duration / STEP_MINUTES }, (_, index) => {
+      const time = new Date(startAt.getTime() + index * STEP_MINUTES * MINUTE_MS);
+      const { date, weekday, minute } = toVietnamTime(time);
+      return { weekday, minute, isHoliday: holidays.has(date) };
+    });
+  }
+
+  private venueFilters(query: SearchVenuesQuery, steps: MatchStep[]): Prisma.Sql[] {
+    const { provinceId, areaId, wardId } = query;
     const filters = [Prisma.sql`v.is_visible`];
     if (provinceId) filters.push(Prisma.sql`a.province_id = ${provinceId}::uuid`);
     if (areaId) filters.push(Prisma.sql`a.id = ${areaId}::uuid`);
     if (wardId) filters.push(Prisma.sql`w.id = ${wardId}::uuid`);
-    if (pitchType !== undefined) {
+    const pitchFilters = this.pitchFilters(query, steps);
+    if (pitchFilters.length > 0) {
       filters.push(Prisma.sql`EXISTS (
-        SELECT 1 FROM pitches p WHERE p.venue_id = v.id AND p.type = ${pitchType})`);
-    }
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      filters.push(Prisma.sql`EXISTS (
-        SELECT 1 FROM price_rules r
-        WHERE r.venue_id = v.id
-          AND r.pitch_type = COALESCE(${pitchType ?? null}::int, r.pitch_type)
-          AND r.price_per_hour >= COALESCE(${minPrice ?? null}::int, 0)
-          AND r.price_per_hour <= COALESCE(${maxPrice ?? null}::int, r.price_per_hour))`);
+        SELECT 1 FROM pitches p
+        WHERE p.venue_id = v.id AND ${Prisma.join(pitchFilters, ' AND ')})`);
     }
     return filters;
+  }
+
+  /** Conditions on one pitch `p`, so its type, price and free time are checked together. */
+  private pitchFilters(query: SearchVenuesQuery, steps: MatchStep[]): Prisma.Sql[] {
+    const { pitchType, minPrice, maxPrice } = query;
+    const filters: Prisma.Sql[] = [];
+    if (pitchType !== undefined) filters.push(Prisma.sql`p.type = ${pitchType}`);
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const inRange = (price: Prisma.Sql) => Prisma.sql`
+        ${price} BETWEEN ${minPrice ?? 0}::int AND ${maxPrice ?? MAX_PRICE}::int`;
+      filters.push(
+        steps.length > 0
+          ? Prisma.sql`(${inRange(this.matchPriceSql(steps))})`
+          : Prisma.sql`EXISTS (
+              SELECT 1 FROM price_rules r
+              WHERE r.venue_id = p.venue_id AND r.pitch_type = p.type
+                AND ${inRange(Prisma.sql`r.price_per_hour`)})`,
+      );
+    }
+    return filters;
+  }
+
+  /** Average hourly price of a match, or null without a price. Same rules as calculatePrice. */
+  private matchPriceSql(steps: MatchStep[]): Prisma.Sql {
+    const values = steps.map(
+      ({ weekday, minute, isHoliday }) =>
+        Prisma.sql`(${weekday}::"DayType", ${minute}::int, ${isHoliday}::boolean)`,
+    );
+    return Prisma.sql`(
+      SELECT CASE WHEN count(step_price.price) = count(*) THEN avg(step_price.price) END
+      FROM (
+        SELECT (
+          SELECT r.price_per_hour FROM price_rules r
+          WHERE r.venue_id = p.venue_id AND r.pitch_type = p.type
+            AND (r.day = step.weekday OR (step.is_holiday AND r.day = 'HOLIDAY'))
+            AND r.start_minute <= step.minute AND step.minute < r.end_minute
+          ORDER BY r.day = 'HOLIDAY' DESC
+          LIMIT 1
+        ) AS price
+        FROM (VALUES ${Prisma.join(values)}) AS step (weekday, minute, is_holiday)
+      ) step_price
+    )`;
   }
 
   /** Great-circle distance in meters. */
@@ -185,9 +253,14 @@ export class SearchService {
   }
 
   /** The same rules as the availability page: duration, opening hours, a working and free pitch. */
-  private availableSql(startAt: Date, duration: number, pitchType?: number): Prisma.Sql {
+  private availableSql(startAt: Date, duration: number, pitchFilters: Prisma.Sql[]): Prisma.Sql {
     const { weekday, minute } = toVietnamTime(startAt);
     const endAt = new Date(startAt.getTime() + duration * MINUTE_MS);
+    const usable = [
+      Prisma.sql`p.venue_id = v.id`,
+      Prisma.sql`p.status = 'ACTIVE'`,
+      ...pitchFilters,
+    ];
     return Prisma.sql`(
       ${duration}::int = ANY (v.allowed_durations)
       AND EXISTS (
@@ -205,8 +278,7 @@ export class SearchService {
       )
       AND EXISTS (
         SELECT 1 FROM pitches p
-        WHERE p.venue_id = v.id AND p.status = 'ACTIVE'
-          AND p.type = COALESCE(${pitchType ?? null}::int, p.type)
+        WHERE ${Prisma.join(usable, ' AND ')}
           AND NOT EXISTS (
             SELECT 1 FROM pitch_components c JOIN pitches u ON u.id = c.component_pitch_id
             WHERE c.combined_pitch_id = p.id AND u.status <> 'ACTIVE'
@@ -227,14 +299,17 @@ export class SearchService {
       include: {
         images: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 1 },
         pitches: { select: { type: true }, distinct: ['type'], orderBy: { type: 'asc' } },
-        priceRules: { select: { pricePerHour: true } },
+        priceRules: { select: { pitchType: true, pricePerHour: true } },
       },
     });
     const byId = new Map(venues.map((venue) => [venue.id, venue]));
     return found.flatMap(({ id, distance, isAvailable }) => {
       const venue = byId.get(id);
       if (!venue) return [];
-      const prices = venue.priceRules.map(({ pricePerHour }) => pricePerHour);
+      const pitchTypes = venue.pitches.map(({ type }) => type);
+      const prices = venue.priceRules
+        .filter(({ pitchType }) => pitchTypes.includes(pitchType))
+        .map(({ pricePerHour }) => pricePerHour);
       const [cover] = venue.images;
       return {
         id,
@@ -242,7 +317,7 @@ export class SearchService {
         address: venue.address,
         location: toLocation(venue),
         coverUrl: cover ? this.storage.publicUrl(cover.storageKey) : null,
-        pitchTypes: venue.pitches.map(({ type }) => type),
+        pitchTypes,
         minPrice: Math.min(...prices),
         maxPrice: Math.max(...prices),
         distanceMeters: distance === null ? null : Math.round(distance),

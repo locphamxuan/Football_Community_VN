@@ -19,6 +19,9 @@ import { PITCH_TYPES } from '../venues/pitches.dto.js';
 import { MAX_PRICE, PriceRuleDto } from '../venues/prices.dto.js';
 import { DURATIONS, LocationDto, OpeningHoursDto } from '../venues/venues.dto.js';
 
+const PRICE_FILTER =
+  'VND per hour. With a time: the average price of that match. Without: any price of the venue';
+
 export class SearchVenuesQuery extends PageQuery {
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
@@ -41,7 +44,7 @@ export class SearchVenuesQuery extends PageQuery {
   @IsIn(PITCH_TYPES)
   pitchType?: number;
 
-  @ApiPropertyOptional({ description: 'VND per hour' })
+  @ApiPropertyOptional({ description: PRICE_FILTER })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -49,7 +52,7 @@ export class SearchVenuesQuery extends PageQuery {
   @Max(MAX_PRICE)
   minPrice?: number;
 
-  @ApiPropertyOptional({ description: 'VND per hour' })
+  @ApiPropertyOptional({ description: PRICE_FILTER })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

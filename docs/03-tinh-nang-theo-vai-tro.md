@@ -99,6 +99,7 @@ SB-03 đã có dữ liệu tọa độ, phần vẽ bản đồ do giao diện (
 | --- | --- | --- |
 | Tìm theo vị trí | Vĩ độ và kinh độ phải gửi cùng nhau | `VALIDATION_FAILED` |
 | Lọc theo giờ | Giờ bắt đầu và thời lượng phải gửi cùng nhau; lọc "còn trống" bắt buộc có giờ | `TIME_REQUIRED` |
+| Lọc theo giá | Giá mỗi giờ, từ 0 đến 100.000.000. Có chọn giờ thì so với giá của đúng trận đó, qua nhiều khung giá thì lấy trung bình theo giờ; không chọn giờ thì chỉ cần một khung giá phù hợp. Chỉ tính loại sân mà cụm sân đang có | `VALIDATION_FAILED` |
 | Giờ đặt được | Đặt trước ít nhất 2 giờ và không quá 30 ngày (QT-05); nằm trong giờ mở cửa; đúng thời lượng sân bật | không có |
 | Xem chi tiết sân | Cụm sân đang ẩn thì coi như không có | `VENUE_NOT_FOUND` |
 

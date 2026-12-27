@@ -5,7 +5,7 @@ import { addDays, toVietnamTime } from '../../src/common/time/clock.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { Client, signInAdmin, signUp } from './client.js';
 import { createApp } from './create-app.js';
-import { addPitch, HOURS, pricesFor, signUpVisibleOwner } from './venue-setup.js';
+import { addPitch, DAYS, HOURS, pricesFor, signUpVisibleOwner } from './venue-setup.js';
 
 const day = (offset: number) => addDays(toVietnamTime(new Date()).date, offset);
 const DATE = day(3);
@@ -375,6 +375,100 @@ describe('schedule', () => {
       expect(await finds({ wardId })).toBe(false);
       await search({}).expect(200);
       await request(app.getHttpServer()).get(`/api/v1/venues/${id}`).expect(404);
+    });
+
+    describe('price filter with a time', () => {
+      const rule = (pitchType: number, days: string[], from: string, to: string, price: number) =>
+        days.map((name) => ({
+          pitchType,
+          day: name,
+          startTime: from,
+          endTime: to,
+          pricePerHour: price,
+        }));
+      const cheapUntilFive = [
+        ...rule(5, DAYS, '06:00', '17:00', 200_000),
+        ...rule(5, DAYS, '17:00', '22:00', 600_000),
+      ];
+      async function newPricedVenue(rules: object[]) {
+        const spot = newSpot();
+        const owner = await signUpVisibleOwner(app, admin, spot);
+        await owner.send('put', '/owner/prices', { rules }).expect(200);
+        const id = await venueId(owner);
+        const finds = async (query: object) => {
+          const res = await search({ ...spot, pageSize: 1, duration: 60, ...query }).expect(200);
+          return (res.body as Found).items[0]?.id === id;
+        };
+        return { owner, finds };
+      }
+
+      it('uses the price of that match, not of another hour', async () => {
+        const { finds } = await newPricedVenue(cheapUntilFive);
+        expect(await finds({ startAt: at('18:00'), maxPrice: 300_000 })).toBe(false);
+        expect(await finds({ startAt: at('18:00'), minPrice: 600_000 })).toBe(true);
+        expect(await finds({ startAt: at('10:00'), maxPrice: 300_000 })).toBe(true);
+        // Half an hour at each price.
+        const exact = { minPrice: 400_000, maxPrice: 400_000 };
+        expect(await finds({ startAt: at('16:30'), ...exact })).toBe(true);
+      });
+
+      it('uses the holiday price on a holiday', async () => {
+        const holiday = day(6);
+        const { finds } = await newPricedVenue([
+          ...cheapUntilFive,
+          ...rule(5, ['HOLIDAY'], '06:00', '12:00', 900_000),
+        ]);
+        const { holiday: holidays } = app.get(PrismaService);
+        const date = new Date(holiday);
+        const isNew = (await holidays.count({ where: { date } })) === 0;
+        if (isNew) await holidays.create({ data: { date, name: 'Ngày lễ thử' } });
+        try {
+          expect(await finds({ startAt: at('10:00', holiday), minPrice: 900_000 })).toBe(true);
+          expect(await finds({ startAt: at('10:00', holiday), maxPrice: 300_000 })).toBe(false);
+          // No holiday price for this hour, so the weekday price applies.
+          expect(await finds({ startAt: at('14:00', holiday), maxPrice: 200_000 })).toBe(true);
+        } finally {
+          if (isNew) await holidays.delete({ where: { date } });
+        }
+      });
+
+      it('needs one pitch that is both free and in the price range', async () => {
+        const { owner, finds } = await newPricedVenue([
+          ...rule(5, DAYS, '06:00', '22:00', 200_000),
+          ...rule(7, DAYS, '06:00', '22:00', 800_000),
+        ]);
+        await addPitch(owner, { name: 'Sân 7', type: 7 });
+        const small = (await owner.send('get', '/owner/pitches').expect(200)).body as {
+          id: string;
+          type: number;
+        }[];
+        await walkIn(owner, small.find(({ type }) => type === 5)?.id ?? '').expect(201);
+        const query = { startAt: at('18:00'), availableOnly: true };
+        expect(await finds(query)).toBe(true);
+        expect(await finds({ ...query, maxPrice: 300_000 })).toBe(false);
+      });
+    });
+
+    it('ignores prices of pitch types the venue does not have', async () => {
+      const spot = newSpot();
+      const owner = await signUpVisibleOwner(app, admin, spot);
+      const unused = pricesFor(11).map((rule) => ({ ...rule, pricePerHour: 2_000_000 }));
+      await owner.send('put', '/owner/prices', { rules: [...pricesFor(5), ...unused] }).expect(200);
+      const id = await venueId(owner);
+      const res = await search({ ...spot, pageSize: 1 }).expect(200);
+      expect(res.body).toMatchObject({ items: [{ id, minPrice: 300_000, maxPrice: 300_000 }] });
+      const expensive = await search({ ...spot, pageSize: 1, minPrice: 2_000_000 }).expect(200);
+      expect((expensive.body as Found).items[0]?.id).not.toBe(id);
+      const detail = await request(app.getHttpServer()).get(`/api/v1/venues/${id}`).expect(200);
+      const { prices } = detail.body as { prices: { pitchType: number }[] };
+      expect(new Set(prices.map(({ pitchType }) => pitchType))).toEqual(new Set([5]));
+    });
+
+    it('keeps the total on a page after the last one', async () => {
+      await signUpVisibleOwner(app, admin);
+      const res = await search({ page: 100_000 }).expect(200);
+      expect(res.body).toMatchObject({ items: [] });
+      expect((res.body as { total: number }).total).toBeGreaterThan(0);
     });
 
     it('agrees with the availability page about free venues', async () => {

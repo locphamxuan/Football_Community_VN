@@ -2,17 +2,18 @@
 
 Đọc trước khi code:
 
-1. `docs/01-spec.md`: dự án làm gì, quyết định đã chốt, phạm vi.
-2. `docs/02-ban-co-ban.md`: nghiệp vụ, mã yêu cầu, quy tắc, kịch bản nghiệm thu.
-3. `docs/03-ky-thuat-backend.md`: công nghệ, cơ sở dữ liệu, payOS, job, API, thứ tự làm.
+1. `docs/01-luong-chinh.md`: tổng quan, luồng chính, quyết định đã chốt, phạm vi.
+2. `docs/02-edge-case.md`: các tình huống chưa xử lý.
+3. `docs/03-tinh-nang-theo-vai-tro.md`: tính năng từng vai trò, mã yêu cầu, kiểm tra dữ liệu, quy tắc, kịch bản nghiệm thu.
+4. `docs/04-ky-thuat.md`: công nghệ và mục đích, cơ sở dữ liệu, payOS, job, API, thứ tự làm.
 
-Nghiệp vụ khác nhau giữa các file thì theo file 02. Cách làm kỹ thuật thì theo file 03. Gặp điểm tài liệu chưa rõ thì hỏi, không tự đoán.
+Nghiệp vụ khác nhau giữa các file thì theo file 03. Cách làm kỹ thuật thì theo file 04. Gặp điểm tài liệu chưa rõ thì hỏi, không tự đoán.
 
 ## Phạm vi
 
 - Chỉ làm backend của bản cơ bản. Frontend chưa khai báo.
 - Không làm ghép đối, Elo, đánh giá sau trận, diễn đàn, tỉ số, không đá vì mưa.
-- Làm theo thứ tự 10 bước ở cuối file 03. Mỗi lần chỉ làm một bước.
+- Làm theo thứ tự 10 bước ở cuối file 04. Mỗi lần chỉ làm một bước.
 
 ## Công nghệ
 
@@ -41,3 +42,4 @@ Chạy test, kiểm tra kiểu và lint; báo mã yêu cầu nào đã đạt, m
 - **Chất lượng:** xong mỗi chức năng hoặc chỉnh sửa đều chạy `npm run check`. Không để lại code thừa, file tạm hay test bị bỏ qua.
 - **Khối lượng lớn:** chia thành phần độc lập cho các subagent, mỗi subagent có phạm vi file riêng. Người điều phối đọc lại diff và chạy lại toàn bộ kiểm tra trước khi commit.
 - **Xung đột nghiệp vụ hoặc thông tin cần người quyết định:** dừng phần đó và hỏi chủ dự án. Có câu trả lời thì cập nhật `docs/` cùng nhánh với code.
+- **Docs:** viết bằng từ dễ hiểu nhất có thể, từ kỹ thuật bắt buộc dùng thì phải giải thích. Gặp tình huống mới chưa xử lý thì thêm vào file 02; làm xong thì chuyển sang file 03.

@@ -12,6 +12,7 @@
     "start:api": "node --env-file-if-exists=.env dist/main.api.js",
     "start:worker": "node --env-file-if-exists=.env dist/main.worker.js",
     "seed:admin": "node --env-file-if-exists=.env dist/seed-admin.js",
+    "seed:sample": "node --env-file-if-exists=.env dist/seed-sample.js",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "tsc --noEmit",

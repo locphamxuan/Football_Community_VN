@@ -9,6 +9,8 @@ const SCHEMAS = {
   deposit_percent_limits: limits,
   cancel_before_hours_limits: limits,
   venue_max_distance_from_maps_m: z.number().positive(),
+  booking_min_lead_minutes: z.number().int().min(0),
+  booking_max_days_ahead: z.number().int().positive(),
 };
 type Schemas = typeof SCHEMAS;
 

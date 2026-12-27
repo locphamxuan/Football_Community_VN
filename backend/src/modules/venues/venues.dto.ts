@@ -24,7 +24,7 @@ import {
 } from '../../common/validation/field.decorators.js';
 import { VenueItem } from './completeness.js';
 
-const DURATIONS = [60, 90, 120];
+export const DURATIONS = [60, 90, 120];
 
 export class LocationDto {
   @ApiProperty({ example: 10.7769 })

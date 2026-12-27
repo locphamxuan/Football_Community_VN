@@ -1,24 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
-import {
-  DAY_MINUTES,
-  formatClock,
-  parseClock,
-  parseEndClock,
-  toVietnamTime,
-} from '../../common/time/clock.js';
+import { DAY_MINUTES, parseClock, parseEndClock, toVietnamTime } from '../../common/time/clock.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { type FullVenue, venuePriceGaps } from './completeness.js';
 import type { PriceRuleDto, PricesResponse } from './prices.dto.js';
-import { findPriceOverlap, type PriceWindow, type TimeWindow } from './pricing.js';
+import { findPriceOverlap, type PriceWindow } from './pricing.js';
 import { VenueEditor } from './venue-editor.service.js';
-
-const toWindowDto = ({ pitchType, day, startMinute, endMinute }: TimeWindow) => ({
-  pitchType,
-  day,
-  startTime: formatClock(startMinute),
-  endTime: formatClock(endMinute),
-});
+import { toPriceDto, toWindowDto } from './venue-views.js';
 
 @Injectable()
 export class PricesService {
@@ -71,10 +59,7 @@ export class PricesService {
       orderBy: { date: 'asc' },
     });
     return {
-      rules: venue.priceRules.map((rule) => ({
-        ...toWindowDto(rule),
-        pricePerHour: rule.pricePerHour,
-      })),
+      rules: venue.priceRules.map(toPriceDto),
       gaps: venuePriceGaps(venue).map(toWindowDto),
       holidays: holidays.map(({ date, name }) => ({ date: date.toISOString().slice(0, 10), name })),
     };

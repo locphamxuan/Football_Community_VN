@@ -1,22 +1,19 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
 import type { Image } from '../../common/files/image-upload.js';
-import {
-  formatClock,
-  parseClock,
-  parseEndClock,
-  WEEKDAYS,
-  type Weekday,
-} from '../../common/time/clock.js';
+import { parseClock, parseEndClock } from '../../common/time/clock.js';
 import { isForeignKeyViolation } from '../../database/prisma-errors.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { type GeoPoint, MapsClient } from '../../integrations/maps/maps.client.js';
 import { FileStorage } from '../../integrations/storage/file.storage.js';
+import { OccupanciesService } from '../occupancies/occupancies.service.js';
 import { SystemConfigService } from '../system-config/system-config.service.js';
 import { findMissingItems, type FullVenue } from './completeness.js';
 import { distanceMeters } from './distance.js';
 import { findHoursOverlap } from './pricing.js';
-import { VenueEditor } from './venue-editor.service.js';
+import { isOpen } from './schedule.js';
+import { VenueEditor, bookingsAffected } from './venue-editor.service.js';
+import { toHoursDto, toLocation } from './venue-views.js';
 import type { OpeningHoursDto, OwnerVenueResponse, UpdateVenueDto } from './venues.dto.js';
 
 const MAX_IMAGES = 10;
@@ -28,6 +25,7 @@ export class VenuesService {
     private readonly maps: MapsClient,
     private readonly storage: FileStorage,
     private readonly config: SystemConfigService,
+    private readonly occupancies: OccupanciesService,
   ) {}
 
   /** Called when an admin approves the owner. The place was verified by phone (AD-01). */
@@ -38,8 +36,18 @@ export class VenuesService {
     await tx.venue.create({ data });
   }
 
-  /** Hides the venue of a deleted owner and erases personal data (TK-05). */
+  /**
+   * Hides the venue of a deleted owner and erases personal data. Fails while matches are still
+   * to be played (TK-05).
+   */
   async retire(tx: Prisma.TransactionClient, ownerId: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 FROM venues WHERE owner_id = ${ownerId}::uuid FOR UPDATE`;
+    const pitches = await tx.pitch.findMany({ where: { venue: { ownerId } } });
+    const bookings = await this.occupancies.findUpcomingBookings(
+      tx,
+      pitches.map(({ id }) => id),
+    );
+    if (bookings.length > 0) throw bookingsAffected(bookings);
     await tx.venueDepositSettings.deleteMany({ where: { venue: { ownerId } } });
     await tx.venue.updateMany({
       where: { ownerId },
@@ -92,7 +100,13 @@ export class VenuesService {
         { weekday: overlap },
       );
     }
-    const venue = await this.editor.edit(ownerId, async (tx, { id: venueId }) => {
+    const venue = await this.editor.edit(ownerId, async (tx, { id: venueId, pitches }) => {
+      const bookings = await this.occupancies.findUpcomingBookings(
+        tx,
+        pitches.map(({ id }) => id),
+      );
+      const affected = bookings.filter((booking) => !isOpen(hours, booking));
+      if (affected.length > 0) throw bookingsAffected(affected);
       await tx.venueHours.deleteMany({ where: { venueId } });
       await tx.venueHours.createMany({ data: hours.map((entry) => ({ ...entry, venueId })) });
     });
@@ -158,7 +172,6 @@ export class VenuesService {
   }
 
   private toResponse(venue: FullVenue): OwnerVenueResponse {
-    const { lat, lng } = venue;
     return {
       id: venue.id,
       businessName: venue.businessName,
@@ -166,20 +179,14 @@ export class VenuesService {
       name: venue.name,
       address: venue.address,
       wardId: venue.wardId,
-      location: lat !== null && lng !== null ? { lat, lng } : null,
+      location: toLocation(venue),
       amenities: venue.amenities,
       allowedDurations: venue.allowedDurations,
       images: venue.images.map(({ id, storageKey }) => ({
         id,
         url: this.storage.publicUrl(storageKey),
       })),
-      hours: venue.hours
-        .map(({ weekday, openMinute, closeMinute }) => ({
-          weekday: weekday as Weekday,
-          openTime: formatClock(openMinute),
-          closeTime: formatClock(closeMinute),
-        }))
-        .sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday)),
+      hours: toHoursDto(venue.hours),
       isVisible: venue.isVisible,
       missing: findMissingItems(venue),
     };

@@ -2,10 +2,20 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { UpcomingBooking } from '../occupancies/occupancies.service.js';
 import { findMissingItems, type FullVenue, VENUE_PARTS } from './completeness.js';
 
-const venueNotFound = () =>
+export const venueNotFound = () =>
   new AppException(HttpStatus.NOT_FOUND, 'VENUE_NOT_FOUND', 'Không tìm thấy cụm sân');
+
+/** QT-08: the owner must move or cancel these bookings first. */
+export const bookingsAffected = (bookings: UpcomingBooking[]) =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    'BOOKINGS_AFFECTED',
+    'Còn lượt đặt chưa đá bị ảnh hưởng, hãy đổi sân hoặc hủy trước',
+    bookings.map(({ pitchId, startAt, endAt }) => ({ pitchId, startAt, endAt })),
+  );
 
 /** The only way to read or change a venue as its owner, so nobody can reach another venue. */
 @Injectable()

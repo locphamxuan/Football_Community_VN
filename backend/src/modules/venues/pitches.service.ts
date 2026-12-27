@@ -1,15 +1,20 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception.js';
-import { isUniqueViolation } from '../../database/prisma-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../database/prisma-errors.js';
+import { OccupanciesService } from '../occupancies/occupancies.service.js';
 import type { FullVenue } from './completeness.js';
 import type { CreatePitchDto, PitchResponse, UpdatePitchDto } from './pitches.dto.js';
-import { VenueEditor } from './venue-editor.service.js';
+import { pitchUnits } from './schedule.js';
+import { bookingsAffected, VenueEditor } from './venue-editor.service.js';
 
 type FullPitch = FullVenue['pitches'][number];
 
 @Injectable()
 export class PitchesService {
-  constructor(private readonly editor: VenueEditor) {}
+  constructor(
+    private readonly editor: VenueEditor,
+    private readonly occupancies: OccupanciesService,
+  ) {}
 
   async list(ownerId: string): Promise<PitchResponse[]> {
     return this.toResponse(await this.editor.load(ownerId));
@@ -34,7 +39,13 @@ export class PitchesService {
 
   update(ownerId: string, id: string, dto: UpdatePitchDto): Promise<PitchResponse[]> {
     return this.save(ownerId, async (tx, venue) => {
-      this.find(venue, id);
+      const pitch = this.find(venue, id);
+      if (dto.status === 'MAINTENANCE') {
+        const bookings = await this.occupancies.findUpcomingBookings(tx, pitchUnits(pitch));
+        // Pausing a combined pitch does not affect bookings of its components.
+        const affected = bookings.filter(({ pitchId }) => !pitch.isCombined || pitchId === id);
+        if (affected.length > 0) throw bookingsAffected(affected);
+      }
       await tx.pitch.update({ where: { id }, data: { name: dto.name, status: dto.status } });
     });
   }
@@ -63,6 +74,13 @@ export class PitchesService {
     try {
       return this.toResponse(await this.editor.edit(ownerId, change));
     } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'PITCH_HAS_BOOKINGS',
+          'Sân con đã có lượt đặt nên không xóa được, hãy chuyển sang bảo trì',
+        );
+      }
       if (!isUniqueViolation(error)) throw error;
       throw new AppException(HttpStatus.CONFLICT, 'PITCH_NAME_TAKEN', 'Tên sân con đã được dùng');
     }

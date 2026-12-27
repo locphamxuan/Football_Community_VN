@@ -63,6 +63,7 @@ model Area {
   sortOrder  Int      @map("sort_order")
   province   Province @relation(fields: [provinceId], references: [id])
   users      User[]
+  wards      Ward[]
 
   @@unique([provinceId, name])
   @@map("areas")
@@ -87,6 +88,7 @@ model User {
   refreshTokens     RefreshToken[]
   ownerRequests     OwnerRequest[]
   auditLogs         AuditLog[]
+  venue             Venue?
 
   @@map("users")
 }
@@ -141,4 +143,150 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@map("audit_logs")
+}
+
+/// Current ward, commune or special zone. `code` is the official administrative code.
+model Ward {
+  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code   Int     @unique
+  areaId String  @map("area_id") @db.Uuid
+  name   String
+  area   Area    @relation(fields: [areaId], references: [id])
+  venues Venue[]
+
+  @@index([areaId])
+  @@map("wards")
+}
+
+enum PitchStatus {
+  ACTIVE
+  MAINTENANCE
+}
+
+enum DayType {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+  HOLIDAY
+}
+
+/// Created when an admin approves the owner, then filled in by the owner.
+model Venue {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String                @unique @map("owner_id") @db.Uuid
+  businessName     String?               @map("business_name")
+  contactPhone     String?               @map("contact_phone")
+  name             String
+  address          String
+  wardId           String?               @map("ward_id") @db.Uuid
+  /// Pinned by the owner, never copied from Google Maps.
+  lat              Float?
+  lng              Float?
+  googlePlaceId    String                @map("google_place_id")
+  amenities        String[]              @default([])
+  allowedDurations Int[]                 @default([]) @map("allowed_durations")
+  isVisible        Boolean               @default(false) @map("is_visible")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner            User                  @relation(fields: [ownerId], references: [id])
+  ward             Ward?                 @relation(fields: [wardId], references: [id])
+  images           VenueImage[]
+  hours            VenueHours[]
+  pitches          Pitch[]
+  priceRules       PriceRule[]
+  depositSettings  VenueDepositSettings?
+
+  @@index([wardId])
+  @@map("venues")
+}
+
+model VenueImage {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId    String   @map("venue_id") @db.Uuid
+  storageKey String   @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  venue      Venue    @relation(fields: [venueId], references: [id])
+
+  @@index([venueId])
+  @@map("venue_images")
+}
+
+/// Minutes from midnight of the opening day. Above 1440 means after midnight.
+model VenueHours {
+  venueId     String  @map("venue_id") @db.Uuid
+  weekday     DayType
+  openMinute  Int     @map("open_minute")
+  closeMinute Int     @map("close_minute")
+  venue       Venue   @relation(fields: [venueId], references: [id])
+
+  @@id([venueId, weekday])
+  @@map("venue_hours")
+}
+
+model VenueDepositSettings {
+  venueId           String   @id @map("venue_id") @db.Uuid
+  depositPercent    Int      @map("deposit_percent")
+  cancelBeforeHours Int      @map("cancel_before_hours")
+  bankBin           String   @map("bank_bin")
+  /// Encrypted by EncryptionService.
+  bankAccountNumber String   @map("bank_account_number")
+  bankAccountName   String   @map("bank_account_name")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  venue             Venue    @relation(fields: [venueId], references: [id])
+
+  @@map("venue_deposit_settings")
+}
+
+model Pitch {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId    String           @map("venue_id") @db.Uuid
+  name       String
+  /// Players per side: 5, 7 or 11.
+  type       Int
+  status     PitchStatus      @default(ACTIVE)
+  isCombined Boolean          @default(false) @map("is_combined")
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  venue      Venue            @relation(fields: [venueId], references: [id])
+  components PitchComponent[] @relation("combined")
+  partOf     PitchComponent[] @relation("component")
+
+  @@unique([venueId, name])
+  @@map("pitches")
+}
+
+model PitchComponent {
+  combinedPitchId  String @map("combined_pitch_id") @db.Uuid
+  componentPitchId String @map("component_pitch_id") @db.Uuid
+  combined         Pitch  @relation("combined", fields: [combinedPitchId], references: [id], onDelete: Cascade)
+  component        Pitch  @relation("component", fields: [componentPitchId], references: [id])
+
+  @@id([combinedPitchId, componentPitchId])
+  @@index([componentPitchId])
+  @@map("pitch_components")
+}
+
+/// Applies to a calendar day: the hours after midnight use the price of the next day.
+model PriceRule {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venueId      String  @map("venue_id") @db.Uuid
+  pitchType    Int     @map("pitch_type")
+  day          DayType
+  startMinute  Int     @map("start_minute")
+  endMinute    Int     @map("end_minute")
+  pricePerHour Int     @map("price_per_hour")
+  venue        Venue   @relation(fields: [venueId], references: [id])
+
+  @@index([venueId])
+  @@map("price_rules")
+}
+
+model Holiday {
+  date DateTime @id @db.Date
+  name String
+
+  @@map("holidays")
 }

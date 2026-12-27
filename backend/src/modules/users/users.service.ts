@@ -37,6 +37,10 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { phone } });
   }
 
+  findByEmail(email: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
+
   /** The caller must have verified the phone and collected both consents. */
   async register(phone: string, password: string): Promise<User> {
     const now = new Date();
@@ -96,6 +100,7 @@ export class UsersService {
         data: {
           status: 'DELETED',
           phone: null,
+          email: null,
           passwordHash: null,
           name: null,
           avatarKey: null,
@@ -112,6 +117,7 @@ export class UsersService {
     return {
       id: user.id,
       phone: user.phone ?? '',
+      email: user.email,
       role: user.role,
       name: user.name,
       avatarUrl: user.avatarKey && this.storage.publicUrl(user.avatarKey),

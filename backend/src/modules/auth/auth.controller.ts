@@ -51,7 +51,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  @ApiOperation({ summary: 'Đăng nhập' })
+  @ApiOperation({ summary: 'Đăng nhập bằng số điện thoại hoặc email' })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: SessionResponse })
   login(@Body() dto: LoginDto): Promise<SessionResponse> {

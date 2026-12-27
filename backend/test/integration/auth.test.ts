@@ -136,6 +136,24 @@ describe('auth', () => {
       }
     });
 
+    it('counts wrong passwords by phone and by email together', async () => {
+      const client = await signUp(app);
+      const email = `${client.e164.slice(1)}@example.com`;
+      await app.get(PrismaService).user.update({ where: { phone: client.e164 }, data: { email } });
+      const byEmail = (password: string) => client.send('post', '/auth/login', { email, password });
+      await byEmail(PASSWORD).expect(200);
+      for (let i = 0; i < 3; i++) await client.login('sai-mat-khau').expect(401);
+      for (let i = 0; i < 2; i++) await byEmail('sai-mat-khau').expect(401);
+      await byEmail(PASSWORD).expect(429);
+      await client.login().expect(429);
+    });
+
+    it('needs a phone or an email', async () => {
+      const client = new Client(app);
+      await client.send('post', '/auth/login', { password: PASSWORD }).expect(400);
+      await client.send('post', '/auth/login', { email: 'sai', password: PASSWORD }).expect(400);
+    });
+
     it('answers the same for an unknown phone and a wrong password', async () => {
       const known = await signUp(app);
       const wrongPassword = await known.login('sai-mat-khau').expect(401);

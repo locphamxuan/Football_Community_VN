@@ -1,6 +1,16 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { Equals, IsEnum, IsString, Length, Matches, MaxLength } from 'class-validator';
-import { IsPhone } from '../../common/validation/field.decorators.js';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  Equals,
+  IsEmail,
+  IsEnum,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { IsPhone, NotNullWhenPresent } from '../../common/validation/field.decorators.js';
 import { ProfileResponse } from '../users/users.dto.js';
 import { OtpPurpose } from './otp.service.js';
 
@@ -53,8 +63,18 @@ export class ResetPasswordDto extends PhoneWithOtpDto {
 }
 
 export class LoginDto {
+  @ApiPropertyOptional({ description: 'Required unless email is sent' })
+  @ValidateIf(({ email }: LoginDto) => email === undefined)
   @IsPhone()
-  phone!: string;
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'user@gmail.com', description: 'Used instead of the phone' })
+  @NotNullWhenPresent()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail()
+  email?: string;
 
   @ApiProperty()
   @IsString()

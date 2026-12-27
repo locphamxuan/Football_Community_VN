@@ -88,6 +88,10 @@ describe('profile', () => {
   it('TK-05 deletes the account, erases personal data and frees the phone', async () => {
     const client = await signUp(app);
     await client.send('patch', '/me', { name: 'Người Xóa' }).expect(200);
+    await app.get(PrismaService).user.update({
+      where: { phone: client.e164 },
+      data: { email: `${client.e164.slice(1)}@example.com` },
+    });
     await client.send('delete', '/me').expect(204);
 
     await client.send('get', '/me').expect(401);
@@ -95,7 +99,13 @@ describe('profile', () => {
     const { refreshToken, user } = client.session;
     await client.send('post', '/auth/refresh', { refreshToken }).expect(401);
     const row = await app.get(PrismaService).user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(row).toMatchObject({ status: 'DELETED', phone: null, passwordHash: null, name: null });
+    expect(row).toMatchObject({
+      status: 'DELETED',
+      phone: null,
+      email: null,
+      passwordHash: null,
+      name: null,
+    });
 
     client.token = '';
     await client.redis.del(`login-attempts:${client.e164}`);

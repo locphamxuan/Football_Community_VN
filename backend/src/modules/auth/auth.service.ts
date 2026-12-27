@@ -40,9 +40,11 @@ export class AuthService {
     return { ...(await this.sessions.open(user.id)), user: this.users.toProfile(user) };
   }
 
-  async login({ phone, password }: LoginDto): Promise<SessionResponse> {
-    const user = await this.users.findByPhone(phone);
-    await this.checkPassword(phone, user?.passwordHash ?? null, password);
+  /** Phone and email share one attempt counter, so using both does not double the guesses. */
+  async login({ phone = '', email, password }: LoginDto): Promise<SessionResponse> {
+    const user = await (email ? this.users.findByEmail(email) : this.users.findByPhone(phone));
+    const account = user?.phone ?? email ?? phone;
+    await this.checkPassword(account, user?.passwordHash ?? null, password);
     if (!user) throw this.accountNotFound();
     return { ...(await this.sessions.open(user.id)), user: this.users.toProfile(user) };
   }
@@ -67,8 +69,12 @@ export class AuthService {
   }
 
   /** Counts the attempt before checking, so parallel guesses cannot pass the limit (TK-02). */
-  private async checkPassword(phone: string, hash: string | null, password: string): Promise<void> {
-    const key = this.attemptsKey(phone);
+  private async checkPassword(
+    account: string,
+    hash: string | null,
+    password: string,
+  ): Promise<void> {
+    const key = this.attemptsKey(account);
     const { count, ttlSeconds } = await this.redis.hit(key, LOCK_SECONDS, MAX_WRONG_PASSWORDS);
     if (count > MAX_WRONG_PASSWORDS) {
       throw new AppException(
@@ -82,14 +88,14 @@ export class AuthService {
       throw new AppException(
         HttpStatus.UNAUTHORIZED,
         'INVALID_CREDENTIALS',
-        'Số điện thoại hoặc mật khẩu không đúng',
+        'Tài khoản hoặc mật khẩu không đúng',
       );
     }
     await this.redis.client.del(key);
   }
 
-  private attemptsKey(phone: string): string {
-    return `login-attempts:${phone}`;
+  private attemptsKey(account: string): string {
+    return `login-attempts:${account}`;
   }
 
   private accountNotFound(): AppException {

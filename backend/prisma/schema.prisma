@@ -73,6 +73,8 @@ model User {
   id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// E.164. Null only after the account is deleted, so the number can register again.
   phone             String?         @unique
+  /// Lower case. Second way to sign in; only set by the sample data for now.
+  email             String?         @unique
   passwordHash      String?         @map("password_hash")
   role              Role            @default(USER)
   status            UserStatus      @default(ACTIVE)

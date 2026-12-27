@@ -27,6 +27,9 @@ export class ProfileResponse {
   @ApiProperty({ example: '+84901234567' })
   phone!: string;
 
+  @ApiProperty({ nullable: true, type: String })
+  email!: string | null;
+
   @ApiProperty({ enum: Role })
   role!: Role;
 

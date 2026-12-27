@@ -18,6 +18,9 @@ class AreaResponse {
   @ApiProperty({ example: 'Quận 1' })
   name!: string;
 
+  @ApiProperty({ format: 'uuid' })
+  provinceId!: string;
+
   @ApiProperty({ example: 'TP. Hồ Chí Minh' })
   province!: string;
 
@@ -45,6 +48,7 @@ export class AreasController {
     return areas.map(({ id, name, province, wards }) => ({
       id,
       name,
+      provinceId: province.id,
       province: province.name,
       wards,
     }));

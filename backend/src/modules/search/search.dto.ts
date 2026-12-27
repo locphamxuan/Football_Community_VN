@@ -1,0 +1,212 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsLatitude,
+  IsLongitude,
+  IsNumber,
+  IsOptional,
+  IsUUID,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { PageQuery } from '../../common/pagination/pagination.js';
+import { IsDay, IsInstant } from '../../common/validation/field.decorators.js';
+import { PITCH_TYPES } from '../venues/pitches.dto.js';
+import { PriceRuleDto } from '../venues/prices.dto.js';
+import { DURATIONS, LocationDto, OpeningHoursDto } from '../venues/venues.dto.js';
+
+export class SearchVenuesQuery extends PageQuery {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  provinceId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  areaId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  wardId?: string;
+
+  @ApiPropertyOptional({ enum: PITCH_TYPES })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn(PITCH_TYPES)
+  pitchType?: number;
+
+  @ApiPropertyOptional({ description: 'VND per hour' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minPrice?: number;
+
+  @ApiPropertyOptional({ description: 'VND per hour' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxPrice?: number;
+
+  /** Needed together with `duration`. The result then says whether each venue is free. */
+  @ValidateIf(({ startAt, duration }: SearchVenuesQuery) => isGiven(startAt) || isGiven(duration))
+  @IsInstant({ required: false })
+  startAt?: Date;
+
+  @ApiPropertyOptional({ enum: DURATIONS, description: 'Minutes' })
+  @ValidateIf(({ startAt, duration }: SearchVenuesQuery) => isGiven(startAt) || isGiven(duration))
+  @Type(() => Number)
+  @IsIn(DURATIONS)
+  duration?: number;
+
+  @ApiPropertyOptional({ default: false, description: 'Only with `startAt` and `duration`' })
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  availableOnly = false;
+
+  @ApiPropertyOptional({ description: 'Together with `lng`: sorts by distance' })
+  @ValidateIf(({ lat, lng }: SearchVenuesQuery) => isGiven(lat) || isGiven(lng))
+  @Type(() => Number)
+  @IsNumber()
+  @IsLatitude()
+  lat?: number;
+
+  @ApiPropertyOptional()
+  @ValidateIf(({ lat, lng }: SearchVenuesQuery) => isGiven(lat) || isGiven(lng))
+  @Type(() => Number)
+  @IsNumber()
+  @IsLongitude()
+  lng?: number;
+}
+
+const isGiven = (value: unknown) => value !== undefined;
+
+export class VenueSummary {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  address!: string;
+
+  @ApiProperty({ nullable: true, type: LocationDto })
+  location!: LocationDto | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  coverUrl!: string | null;
+
+  @ApiProperty({ type: [Number] })
+  pitchTypes!: number[];
+
+  @ApiProperty({ description: 'Lowest price, VND per hour' })
+  minPrice!: number;
+
+  @ApiProperty({ description: 'Highest price, VND per hour' })
+  maxPrice!: number;
+
+  @ApiProperty({ nullable: true, type: Number })
+  distanceMeters!: number | null;
+
+  @ApiProperty({ nullable: true, type: Boolean, description: 'Null when no time was given' })
+  isAvailable!: boolean | null;
+}
+
+export class VenueSummaryPage {
+  @ApiProperty({ type: [VenueSummary] })
+  items!: VenueSummary[];
+
+  @ApiProperty()
+  total!: number;
+}
+
+class PitchCount {
+  @ApiProperty({ enum: PITCH_TYPES })
+  type!: number;
+
+  @ApiProperty()
+  count!: number;
+}
+
+export class VenueDetail {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  address!: string;
+
+  @ApiProperty({ nullable: true, type: LocationDto })
+  location!: LocationDto | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  contactPhone!: string | null;
+
+  @ApiProperty({ type: [String] })
+  imageUrls!: string[];
+
+  @ApiProperty({ type: [String] })
+  amenities!: string[];
+
+  @ApiProperty({ type: [Number] })
+  allowedDurations!: number[];
+
+  @ApiProperty({ type: [OpeningHoursDto] })
+  hours!: OpeningHoursDto[];
+
+  @ApiProperty({ type: [PitchCount] })
+  pitches!: PitchCount[];
+
+  @ApiProperty({ type: [PriceRuleDto] })
+  prices!: PriceRuleDto[];
+
+  @ApiProperty({ nullable: true, type: Number })
+  depositPercent!: number | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Free cancellation until this many hours before',
+  })
+  cancelBeforeHours!: number | null;
+}
+
+export class AvailabilityQuery {
+  @IsDay()
+  date!: string;
+
+  @ApiProperty({ enum: PITCH_TYPES })
+  @Type(() => Number)
+  @IsIn(PITCH_TYPES)
+  pitchType!: number;
+
+  @ApiProperty({ enum: DURATIONS, description: 'Minutes' })
+  @Type(() => Number)
+  @IsIn(DURATIONS)
+  duration!: number;
+}
+
+export class SlotResponse {
+  @ApiProperty()
+  startAt!: Date;
+
+  @ApiProperty()
+  endAt!: Date;
+
+  @ApiProperty()
+  isAvailable!: boolean;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Price of the whole match in VND' })
+  totalAmount!: number | null;
+}

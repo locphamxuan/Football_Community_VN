@@ -11,7 +11,6 @@ export interface BusyRange extends TimeRange {
 export interface UpcomingBooking extends TimeRange {
   /** The pitch that was booked, which may be a combined pitch. */
   pitchId: string;
-  unitPitchId: string;
 }
 
 type Owner = { bookingId: string } | { blockId: string };
@@ -63,17 +62,16 @@ export class OccupanciesService {
         AND during && tstzrange(${startAt}, ${endAt})`;
   }
 
-  /** Bookings that have not ended, one row per physical pitch. */
+  /** Bookings that have not ended. A combined pitch takes several rows but is listed once. */
   findUpcomingBookings(
     tx: Prisma.TransactionClient,
     unitIds: string[],
   ): Promise<UpcomingBooking[]> {
     return tx.$queryRaw<UpcomingBooking[]>`
-      SELECT pitch_id AS "pitchId", unit_pitch_id AS "unitPitchId",
-             lower(during) AS "startAt", upper(during) AS "endAt"
+      SELECT DISTINCT pitch_id AS "pitchId", lower(during) AS "startAt", upper(during) AS "endAt"
       FROM occupancies
       WHERE active AND booking_id IS NOT NULL AND unit_pitch_id = ANY(${unitIds}::uuid[])
         AND during && tstzrange(now(), NULL)
-      ORDER BY lower(during)`;
+      ORDER BY "startAt"`;
   }
 }

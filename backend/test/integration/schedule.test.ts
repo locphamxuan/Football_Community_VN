@@ -268,7 +268,8 @@ describe('schedule', () => {
         owner.send('patch', `/owner/pitches/${pitch}`, { status: 'MAINTENANCE' });
       const res = await pause(first).expect(409);
       expect(res.body).toMatchObject({ code: 'BOOKINGS_AFFECTED', details: [{}] });
-      await pause(combined).expect(409);
+      const pausedCombined = await pause(combined).expect(409);
+      expect((pausedCombined.body as { details: object[] }).details).toHaveLength(1);
       const removed = await owner.send('delete', `/owner/pitches/${combined}`).expect(409);
       expect(removed.body).toMatchObject(ERROR('PITCH_HAS_BOOKINGS'));
 

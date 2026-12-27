@@ -19,6 +19,7 @@ Lỗi luôn có dạng `{ code, message, details }`: `code` cố định để g
 | Số liên hệ | Số di động hoặc số bàn Việt Nam | `VALIDATION_FAILED` |
 | Ảnh | JPG, PNG hoặc WebP, tối đa 5 MB, nhận dạng theo nội dung file chứ không theo tên | `FILE_REQUIRED`, `UNSUPPORTED_IMAGE`, `PAYLOAD_TOO_LARGE` |
 | Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30 | `VALIDATION_FAILED` |
+| Danh sách | Trang từ 1 đến 10.000, mỗi trang 1 đến 100 dòng; chỉ sắp xếp được theo các cột cho phép | `VALIDATION_FAILED` |
 | Lỗi khác | Không tìm thấy đường dẫn, lỗi không lường trước | `NOT_FOUND`, `REQUEST_FAILED`, `INTERNAL_ERROR` |
 
 ## Tài khoản (mọi vai trò)
@@ -96,6 +97,7 @@ SB-03 đã có dữ liệu tọa độ, phần vẽ bản đồ do giao diện (
 | Việc | Điều kiện | Mã lỗi khi sai |
 | --- | --- | --- |
 | Tìm theo vị trí | Vĩ độ và kinh độ phải gửi cùng nhau | `VALIDATION_FAILED` |
+| Sắp xếp sân | Theo khoảng cách, tên hoặc giá; theo khoảng cách thì phải có vị trí | `LOCATION_REQUIRED` |
 | Lọc theo giờ | Giờ bắt đầu và thời lượng phải gửi cùng nhau; lọc "còn trống" bắt buộc có giờ | `TIME_REQUIRED` |
 | Giờ đặt được | Đặt trước ít nhất 2 giờ và không quá 30 ngày (QT-05); nằm trong giờ mở cửa; đúng thời lượng sân bật | không có |
 | Xem chi tiết sân | Cụm sân đang ẩn thì coi như không có | `VENUE_NOT_FOUND` |

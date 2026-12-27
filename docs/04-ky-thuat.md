@@ -276,6 +276,28 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `POST /webhooks/payos` | payOS | QT-15, QT-16 |
 | `GET /health` | Nội bộ | Kiểm tra Postgres và Redis |
 
+### Danh sách: phân trang và sắp xếp
+
+Máy chủ lọc, sắp xếp và chia trang, giao diện chỉ gửi yêu cầu và hiện kết quả. Mọi danh sách có thể dài ra theo thời gian đều dùng chung cách gọi này:
+
+| Gửi lên | Ý nghĩa | Mặc định |
+| --- | --- | --- |
+| `page` | Trang cần lấy, từ 1 đến 10.000 | 1 |
+| `pageSize` | Số dòng mỗi trang, từ 1 đến 100 | 20 |
+| `sortBy` | Sắp xếp theo cột nào, mỗi API có danh sách riêng | Xem bảng dưới |
+| `sortOrder` | `asc` là tăng dần, `desc` là giảm dần | `asc` |
+
+Trả về `{ items, total, page, pageSize, totalPages }`: `total` là tổng số dòng của mọi trang, `totalPages` là tổng số trang. Xin trang vượt quá trang cuối thì `items` rỗng, `total` vẫn đúng.
+
+| API | `sortBy` | Mặc định |
+| --- | --- | --- |
+| `GET /venues` | `distance` (cần `lat`, `lng`), `name`, `price` (giá thấp nhất mỗi giờ) | `distance` khi có vị trí, không thì `name` |
+| `GET /admin/owner-requests` | `createdAt`, `status` (Chờ, Đã cấp, Từ chối) | `createdAt` |
+
+Các danh sách sẽ làm ở bước sau (lịch đặt của tôi, theo dõi cọc, tiền lệch, khiếu nại, thông báo, đội) cũng phải dùng cách này. Riêng tin nhắn chat lấy tiếp theo tin cuối cùng, vì tin mới đến liên tục sẽ làm lệch số trang.
+
+Không chia trang các danh sách ngắn và luôn cần hiện đủ: khu vực, sân con, bảng giá, khung giờ trống trong ngày, lịch sân theo ngày hoặc tuần.
+
 `POST /bookings` nhận header `Idempotency-Key`; gửi lại cùng khóa thì trả đúng lượt đặt đã tạo.
 
 ## Bảo mật

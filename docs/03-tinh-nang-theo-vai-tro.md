@@ -18,7 +18,9 @@ Lỗi luôn có dạng `{ code, message, details }`: `code` cố định để g
 | Số điện thoại tài khoản | Số di động Việt Nam, nhận dạng 0, 84 hoặc +84, lưu thành +84 | `VALIDATION_FAILED` |
 | Số liên hệ | Số di động hoặc số bàn Việt Nam | `VALIDATION_FAILED` |
 | Ảnh | JPG, PNG hoặc WebP, tối đa 5 MB, nhận dạng theo nội dung file chứ không theo tên | `FILE_REQUIRED`, `UNSUPPORTED_IMAGE`, `PAYLOAD_TOO_LARGE` |
-| Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30 | `VALIDATION_FAILED` |
+| Chữ | Không chứa ký tự rỗng (NUL), vì cơ sở dữ liệu không lưu được | `VALIDATION_FAILED` |
+| Phân trang | Số trang từ 1 đến 100.000, mỗi trang tối đa 100 dòng. Trang sau trang cuối trả danh sách rỗng nhưng vẫn đúng tổng số | `VALIDATION_FAILED` |
+| Thời gian | Đúng chuẩn ISO 8601 có múi giờ, ví dụ `2027-01-31T18:30:00+07:00`; phút chỉ là 00 hoặc 30; ngày phải có thật (30/02 bị từ chối) | `VALIDATION_FAILED` |
 | Lỗi khác | Không tìm thấy đường dẫn, lỗi không lường trước | `NOT_FOUND`, `REQUEST_FAILED`, `INTERNAL_ERROR` |
 
 ## Tài khoản (mọi vai trò)
@@ -38,13 +40,13 @@ Người dùng, chủ sân và Admin đều xem được tài khoản đang đă
 
 | Việc | Điều kiện | Mã lỗi khi sai |
 | --- | --- | --- |
-| Gửi OTP | Cách nhau 60 giây, tối đa 5 lần mỗi giờ cho một số và 30 lần mỗi giờ cho một mạng (IP) | `OTP_LIMIT_REACHED` |
+| Gửi OTP | Cách nhau 60 giây, tối đa 5 lần mỗi giờ cho một số và 30 lần mỗi giờ cho một mạng (IP). Giới hạn theo số chỉ tính mã đã gửi; giới hạn theo mạng tính cả lần bị từ chối | `OTP_LIMIT_REACHED` |
 | Nhập OTP | 6 số, sống 5 phút, sai 5 lần thì hủy mã; mã đăng ký không dùng để đặt lại mật khẩu | `OTP_INCORRECT`, `OTP_EXPIRED` |
 | Đăng ký | Số chưa có tài khoản; mật khẩu 8 đến 128 ký tự; bắt buộc đồng ý cả điều khoản và cách dùng dữ liệu cá nhân | `PHONE_ALREADY_REGISTERED` |
 | Đăng nhập | Gửi số điện thoại hoặc email (email chỉ tài khoản mẫu mới có). Sai 5 lần thì khóa 15 phút, đếm chung cho số điện thoại và email. Không nói rõ sai tài khoản hay sai mật khẩu | `INVALID_CREDENTIALS`, `LOGIN_LOCKED` |
 | Quên mật khẩu | Số phải có tài khoản; đặt lại xong thì mọi phiên bị đăng xuất | `ACCOUNT_NOT_FOUND` |
 | Đổi mật khẩu | Phải đúng mật khẩu hiện tại; các thiết bị khác bị đăng xuất | `INVALID_CREDENTIALS` |
-| Phiên đăng nhập | Mã truy cập (access token) sống 15 phút; mã gia hạn (refresh token) sống 30 ngày và chỉ dùng một lần, dùng lại thì bị đăng xuất | `SESSION_EXPIRED` |
+| Phiên đăng nhập | Mã truy cập (access token) sống 15 phút; mã gia hạn (refresh token) sống 30 ngày và chỉ dùng một lần, dùng lại thì bị đăng xuất, kể cả khi hai lần dùng cùng lúc | `SESSION_EXPIRED` |
 | Hồ sơ | Tên 2 đến 50 ký tự; khu vực phải có trong danh mục; vị trí là thủ môn, hậu vệ, tiền vệ hoặc tiền đạo | `AREA_NOT_FOUND`, `USER_NOT_FOUND` |
 | Xóa tài khoản | Chủ sân còn lượt đặt chưa đá thì chưa xóa được. Xóa xong thì xóa dữ liệu cá nhân, số điện thoại đăng ký lại được | `BOOKINGS_AFFECTED` |
 
@@ -97,6 +99,7 @@ SB-03 đã có dữ liệu tọa độ, phần vẽ bản đồ do giao diện (
 | --- | --- | --- |
 | Tìm theo vị trí | Vĩ độ và kinh độ phải gửi cùng nhau | `VALIDATION_FAILED` |
 | Lọc theo giờ | Giờ bắt đầu và thời lượng phải gửi cùng nhau; lọc "còn trống" bắt buộc có giờ | `TIME_REQUIRED` |
+| Lọc theo giá | Giá mỗi giờ, từ 0 đến 100.000.000. Có chọn giờ thì so với giá của đúng trận đó, qua nhiều khung giá thì lấy trung bình theo giờ; không chọn giờ thì chỉ cần một khung giá phù hợp. Chỉ tính loại sân mà cụm sân đang có | `VALIDATION_FAILED` |
 | Giờ đặt được | Đặt trước ít nhất 2 giờ và không quá 30 ngày (QT-05); nằm trong giờ mở cửa; đúng thời lượng sân bật | không có |
 | Xem chi tiết sân | Cụm sân đang ẩn thì coi như không có | `VENUE_NOT_FOUND` |
 

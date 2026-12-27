@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { WEEKDAYS, type Weekday } from '../../common/time/clock.js';
 import {
+  HasNoNul,
   IsClock,
   IsContactPhone,
   IsTrimmedText,
@@ -72,6 +73,7 @@ export class UpdateVenueDto {
   @ArrayMaxSize(20)
   @ArrayUnique()
   @IsString({ each: true })
+  @HasNoNul({ each: true })
   @Length(1, 50, { each: true })
   amenities?: string[];
 

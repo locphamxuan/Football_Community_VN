@@ -10,10 +10,17 @@ import { VenuesService } from '../venues/venues.service.js';
 import { hashPassword } from './password.js';
 import type { ProfileResponse, UpdateProfileDto } from './users.dto.js';
 
-/** Locks the user until the transaction ends, so role and status cannot change meanwhile. */
-export async function lockActiveUser(tx: Prisma.TransactionClient, id: string): Promise<User> {
+/**
+ * Locks the user until the transaction ends, so role, status, password and sessions cannot change
+ * meanwhile. Returns null when the account was deleted.
+ */
+export async function lockUser(tx: Prisma.TransactionClient, id: string): Promise<User | null> {
   await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${id}::uuid FOR UPDATE`;
-  const user = await tx.user.findFirst({ where: { id, status: 'ACTIVE' } });
+  return tx.user.findFirst({ where: { id, status: 'ACTIVE' } });
+}
+
+export async function lockActiveUser(tx: Prisma.TransactionClient, id: string): Promise<User> {
+  const user = await lockUser(tx, id);
   if (!user) {
     throw new AppException(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'Tài khoản không còn tồn tại');
   }
@@ -56,9 +63,9 @@ export class UsersService {
     return this.create({ phone, passwordHash: await hashPassword(password), role: Role.ADMIN });
   }
 
-  async setPassword(id: string, password: string): Promise<void> {
-    const passwordHash = await hashPassword(password);
-    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+  /** The caller must end the old sessions in the same transaction. */
+  async setPassword(tx: Prisma.TransactionClient, id: string, passwordHash: string): Promise<void> {
+    await tx.user.update({ where: { id }, data: { passwordHash } });
   }
 
   async updateProfile(id: string, changes: UpdateProfileDto): Promise<ProfileResponse> {

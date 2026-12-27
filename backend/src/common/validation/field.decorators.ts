@@ -1,18 +1,31 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, Length, Matches } from 'class-validator';
+import { IsString, Length, Matches, ValidateIf } from 'class-validator';
 
-/** Vietnamese mobile number. Accepts 0..., 84... or +84... and converts to +84... */
-export function IsPhone(): PropertyDecorator {
-  return applyDecorators(
-    ApiProperty({ example: '0901234567' }),
+/** Optional field that cannot be cleared: it may be left out, but null is rejected. */
+export const NotNullWhenPresent = (): PropertyDecorator =>
+  ValidateIf((_, value) => value !== undefined);
+
+/** Accepts 0..., 84... or +84... and converts to +84... */
+const PhoneNumber = (pattern: RegExp, example: string): PropertyDecorator =>
+  applyDecorators(
+    ApiProperty({ example }),
     Transform(({ value }: { value: unknown }) =>
       typeof value === 'string' ? value.replace(/[\s.-]/g, '').replace(/^(0|84)/, '+84') : value,
     ),
-    Matches(/^\+84[35789]\d{8}$/),
+    Matches(pattern),
   );
-}
+
+/** Vietnamese mobile number, which can receive an OTP. */
+export const IsPhone = () => PhoneNumber(/^\+84[35789]\d{8}$/, '0901234567');
+
+/** Vietnamese mobile or landline number. */
+export const IsContactPhone = () => PhoneNumber(/^\+84[2-9]\d{8,9}$/, '02838123456');
+
+/** Time of day on a 30-minute step (QT-04). */
+export const IsClock = (): PropertyDecorator =>
+  applyDecorators(ApiProperty({ example: '18:30' }), Matches(/^([01]\d|2[0-3]):[03]0$/));
 
 /** Text that is trimmed before its length is checked. */
 export function IsTrimmedText(min: number, max: number): PropertyDecorator {

@@ -1,5 +1,11 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
-import { ApiOkResponse, ApiProperty, ApiServiceUnavailableResponse } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Public } from '../common/auth/auth.decorators.js';
 import { AppException } from '../common/errors/app.exception.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -33,6 +39,7 @@ async function check(probe: Promise<unknown>): Promise<State> {
   }
 }
 
+@ApiTags('health')
 @Public()
 @Controller('health')
 export class HealthController {
@@ -42,6 +49,7 @@ export class HealthController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Kiểm tra kết nối Postgres và Redis' })
   @ApiOkResponse({ type: HealthResponse })
   @ApiServiceUnavailableResponse({ description: 'Postgres or Redis is unreachable' })
   async getHealth(): Promise<HealthResponse> {

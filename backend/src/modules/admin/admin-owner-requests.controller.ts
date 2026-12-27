@@ -9,7 +9,13 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
 import type { Page } from '../../common/pagination/pagination.js';
 import { IsTrimmedText } from '../../common/validation/field.decorators.js';
@@ -42,18 +48,21 @@ export class AdminOwnerRequestsController {
   constructor(private readonly ownerRequests: OwnerRequestsService) {}
 
   @Get()
+  @ApiOperation({ summary: 'Danh sách yêu cầu làm chủ sân' })
   @ApiOkResponse({ type: AdminOwnerRequestPage })
   list(@Query() query: ListOwnerRequestsQuery): Promise<Page<AdminOwnerRequestResponse>> {
     return this.ownerRequests.list(query);
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Chi tiết yêu cầu, kèm số điện thoại của sân trên Google Maps' })
   @ApiOkResponse({ type: AdminOwnerRequestDetail })
   getDetail(@Param('id', ParseUUIDPipe) id: string): Promise<AdminOwnerRequestDetail> {
     return this.ownerRequests.getDetail(id);
   }
 
   @Post(':id/approve')
+  @ApiOperation({ summary: 'Cấp quyền chủ sân sau khi đã gọi xác minh' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   approve(
@@ -65,6 +74,7 @@ export class AdminOwnerRequestsController {
   }
 
   @Post(':id/reject')
+  @ApiOperation({ summary: 'Từ chối yêu cầu làm chủ sân kèm lý do' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   reject(

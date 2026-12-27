@@ -4,6 +4,7 @@ import {
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, Public } from '../../common/auth/auth.decorators.js';
@@ -32,6 +33,7 @@ export class AuthController {
 
   @Public()
   @Post('otp')
+  @ApiOperation({ summary: 'Gửi mã OTP để đăng ký hoặc đặt lại mật khẩu' })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: OtpSentResponse })
   async requestOtp(@Body() dto: RequestOtpDto, @Ip() ip: string): Promise<OtpSentResponse> {
@@ -41,6 +43,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @ApiOperation({ summary: 'Đăng ký tài khoản người dùng bằng OTP' })
   @ApiCreatedResponse({ type: SessionResponse })
   register(@Body() dto: RegisterDto): Promise<SessionResponse> {
     return this.auth.register(dto);
@@ -48,6 +51,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @ApiOperation({ summary: 'Đăng nhập' })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: SessionResponse })
   login(@Body() dto: LoginDto): Promise<SessionResponse> {
@@ -56,6 +60,7 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
+  @ApiOperation({ summary: 'Đổi refresh token lấy cặp token mới' })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: TokensResponse })
   refresh(@Body() dto: RefreshTokenDto): Promise<TokensResponse> {
@@ -64,6 +69,7 @@ export class AuthController {
 
   @Public()
   @Post('logout')
+  @ApiOperation({ summary: 'Đăng xuất phiên hiện tại' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   logout(@Body() dto: RefreshTokenDto): Promise<void> {
@@ -72,6 +78,7 @@ export class AuthController {
 
   @Public()
   @Post('password/reset')
+  @ApiOperation({ summary: 'Đặt lại mật khẩu bằng OTP' })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
@@ -80,6 +87,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Post('password/change')
+  @ApiOperation({ summary: 'Đổi mật khẩu và đăng xuất các thiết bị khác' })
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: TokensResponse })
   changePassword(

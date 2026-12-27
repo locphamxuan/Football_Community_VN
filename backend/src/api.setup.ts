@@ -27,8 +27,14 @@ export function setupApi(app: NestExpressApplication): void {
   const document = new DocumentBuilder()
     .setTitle('Football Community VN API')
     .setVersion('1')
+    .setDescription(
+      'Lỗi luôn có dạng { code, message, details }. API có ổ khóa cần access token: đăng nhập rồi bấm Authorize để dán vào.',
+    )
     .addServer(env.APP_PUBLIC_URL)
     .addBearerAuth()
     .build();
-  SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document));
+  SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document), {
+    // Keeps the pasted access token after a page reload.
+    swaggerOptions: { persistAuthorization: true },
+  });
 }

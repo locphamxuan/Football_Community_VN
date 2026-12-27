@@ -14,7 +14,7 @@ Tab này dành cho người code và Claude Code. Nghiệp vụ, mã yêu cầu 
 | Đóng gói | Docker, Docker Compose | Đã chốt |
 | ORM | Prisma, migration SQL viết tay cho ràng buộc chống trùng giờ | Đề xuất |
 | Tài liệu API | OpenAPI sinh từ NestJS, tại `/docs` | Đề xuất |
-| SMS, thời tiết, lưu ảnh | Viết qua interface, dùng bản giả lập trước | Chưa chọn nhà cung cấp |
+| SMS, lưu ảnh | Viết qua interface, dùng bản giả lập trước | Chưa chọn nhà cung cấp |
 
 ## Kiến trúc
 
@@ -43,7 +43,7 @@ src/
     teams/         đội, thành viên
     chat/          phòng, tin nhắn
     notifications/ thông báo web, thông báo đẩy, SMS
-  integrations/    payos, sms, maps, weather, storage; mỗi loại có interface và bản giả lập
+  integrations/    payos, sms, maps, storage; mỗi loại có interface và bản giả lập
 ```
 
 Module không đọc bảng của module khác, chỉ gọi qua service. Riêng `revenue` được đọc trực tiếp để thống kê.
@@ -65,14 +65,15 @@ Module không đọc bảng của module khác, chỉ gọi qua service. Riêng 
 | `users` | phone (duy nhất), password\_hash, role (USER, OWNER, ADMIN), name, avatar\_key, area\_id, preferred\_position, status, terms\_accepted\_at, data\_consent\_at; xóa tài khoản thì giữ dòng, xóa dữ liệu cá nhân |
 | `refresh_tokens` | user\_id, family\_id (một lần đăng nhập), token\_hash, expires\_at, revoked\_at |
 | `owner_requests` | user\_id, venue\_name, address, google\_place\_id, maps\_status, phone\_verified\_at, verify\_note, status |
-| `provinces`, `wards`, `areas` | danh mục hành chính; `areas` là khu vực theo tên quận quen dùng, gồm nhiều phường |
-| `venues` | owner\_id (duy nhất), name, address, ward\_id, lat, lng, google\_place\_id, amenities, allowed\_durations (60, 90, 120), is\_visible |
-| `venue_hours` | venue\_id, weekday, open\_time, close\_time, qua nửa đêm |
+| `provinces`, `wards`, `areas` | danh mục hành chính; `areas` là khu vực theo tên quận, huyện quen dùng, gồm nhiều phường. Nạp sẵn 168 phường, xã, đặc khu của TP. Hồ Chí Minh theo Nghị quyết 1685/NQ-UBTVQH15, chia vào 38 khu vực; đơn vị ghép từ nhiều quận thì xếp theo phần lớn các phường cũ |
+| `venues` | owner\_id (duy nhất), business\_name, contact\_phone, name, address, ward\_id, lat, lng, google\_place\_id, amenities, allowed\_durations (60, 90, 120), is\_visible |
+| `venue_hours` | venue\_id, weekday, open\_minute, close\_minute: số phút từ 0 giờ của ngày mở cửa, qua nửa đêm thì close\_minute lớn hơn 1440 |
+| `venue_images` | venue\_id, storage\_key; ảnh đầu tiên là ảnh đại diện |
 | `venue_deposit_settings` | venue\_id, deposit\_percent, cancel\_before\_hours, bank\_bin, bank\_account\_number, bank\_account\_name |
 | `pitches` | venue\_id, name, type (5, 7, 11), status, is\_combined |
 | `pitch_components` | combined\_pitch\_id, component\_pitch\_id |
-| `price_rules` | venue\_id, pitch\_type, weekday hoặc ngày lễ, start\_time, end\_time, price (mỗi giờ) |
-| `holidays` | date, name; danh sách lễ Việt Nam do hệ thống nạp sẵn |
+| `price_rules` | venue\_id, pitch\_type, day (thứ trong tuần hoặc HOLIDAY), start\_minute, end\_minute, price\_per\_hour; tính theo ngày dương lịch, giờ sau nửa đêm dùng giá của ngày hôm sau |
+| `holidays` | date, name; danh sách lễ Việt Nam do hệ thống nạp sẵn, gồm cả ngày nghỉ bù. Đã có năm 2027; mỗi năm thêm bằng migration khi có lịch chính thức, trước ngày 01/12 |
 | `bookings` | code, pitch\_id, source (WEB, WALK\_IN), user\_id, team\_id, guest\_name, guest\_phone, start\_at, end\_at, status, total\_amount, deposit\_amount, cancel\_deadline, hold\_expires\_at, cash\_collected, cancel\_reason, lookup\_token\_hash |
 | `occupancies` | unit\_pitch\_id, during (tstzrange), kind (BOOKING, BLOCK), booking\_id, block\_id, active |
 | `pitch_blocks` | pitch\_id, start\_at, end\_at, reason |
@@ -126,7 +127,7 @@ Các bước khi bấm Đặt sân, trong một transaction:
 | `PENDING_DEPOSIT` | `EXPIRED` | Quá 10 phút chưa đủ cọc |
 | `PENDING_DEPOSIT` | `CANCELLED` | Khách tự hủy khi chờ cọc; tiền về sau đó thì hoàn 100% |
 | `EXPIRED` | `BOOKED` | Tiền về trễ và giờ đó vẫn trống |
-| `BOOKED` | `CANCELLED` | Khách hủy, chủ sân hủy, hoặc không đá vì mưa |
+| `BOOKED` | `CANCELLED` | Khách hủy hoặc chủ sân hủy |
 | `BOOKED` | `COMPLETED` | Chủ sân ghi Hoàn tất, hoặc tự động sau 2 giờ |
 | `BOOKED` | `NO_SHOW` | Chủ sân ghi Không đến |
 
@@ -167,7 +168,7 @@ Mọi lần chuyển trạng thái đi qua một hàm duy nhất, khóa dòng b�
 | Về trễ, giờ còn trống | Ghi lại `occupancies`, thành `BOOKED` (QT-17) |
 | Về trễ, giờ đã có người | Hoàn 100% (QT-17) |
 
-Phần thừa ghi ở `excess_amount`, đi cùng khoản cọc khi hoàn 100% hoặc khi khách đến đá. Riêng khi khách hủy sau mốc hủy, phần thừa hoàn cho khách bằng một lệnh chi riêng, chủ sân nhận đúng mức cọc. Phần cọc và phần thừa đều chỉ được hoàn hoặc chuyển đúng một lần.
+Phần thừa ghi ở `excess_amount`, đi cùng khoản cọc khi hoàn 100% hoặc khi khách đến đá. Riêng khi khách hủy sau mốc hủy hoặc không đến, phần thừa hoàn cho khách bằng một lệnh chi riêng, chủ sân nhận đúng mức cọc. Phần cọc và phần thừa đều chỉ được hoàn hoặc chuyển đúng một lần.
 
 ### Hoàn cọc và chuyển cọc
 
@@ -189,7 +190,6 @@ Phần thừa ghi ở `excess_amount`, đi cùng khoản cọc khi hoàn 100% ho
 | `payment.reconcile` | 02:00 hằng ngày | So với payOS, khoản lệch thành `UNDER_REVIEW` |
 | `booking.auto-complete` | 2 giờ sau giờ kết thúc | Chuyển Hoàn tất nếu chủ sân chưa ghi |
 | `booking.remind` | Trước 24 giờ và 2 giờ | Nhắc lịch (TB-08) |
-| `weather.check` | Mỗi 15 phút, chỉ sân có trận trong 3 giờ tới | Mở nút Không đá vì mưa (QT-32) |
 | `complaint.remind` | 24 giờ chưa trả lời | Nhắc chủ sân hoặc Admin (TB-17) |
 | `notification.send` | Khi có sự kiện | Gửi thông báo đẩy, SMS |
 
@@ -222,12 +222,12 @@ Tiền tố `/api/v1`. G là guest, U là người dùng, O là chủ sân, A l�
 | `POST /bookings/quote`, `POST /bookings` | G, U | SB-06 |
 | `GET /bookings/{id}`, `GET /me/bookings` | G, U | SB-07, SB-08 |
 | `POST /bookings/lookup` | G | SB-10 |
-| `POST /bookings/{id}/cancel`, `/bookings/{id}/rain-cancel`, `/bookings/{id}/refund-account` | G, U | SB-08, QT-31, QT-32 |
+| `POST /bookings/{id}/cancel`, `/bookings/{id}/refund-account` | G, U | SB-08, QT-31 |
 | `POST, GET /bookings/{id}/complaints` | G, U | SB-11 |
 | `/teams`, `/teams/{id}/members`, `/teams/{id}/invites`, `/teams/{id}/transfer` | U | DB-01 đến DB-09 |
 | `GET /chat/rooms`, `GET /chat/rooms/{id}/messages` | U, O | CH-01 đến CH-05 |
 | `GET /notifications`, `POST /notifications/read`, `POST /push-subscriptions` | U, O | TB |
-| `/owner/venue`, `/owner/pitches`, `/owner/prices`, `/owner/deposit-settings` | O | CS-01 đến CS-05, CS-11 |
+| `/owner/venue`, `/owner/pitches`, `/owner/prices`, `/owner/deposit-settings`; `/owner/venue` có thêm `/hours`, `/images`, `/visibility` | O | CS-01 đến CS-05, CS-11 |
 | `GET /owner/calendar`, `POST /owner/walk-ins`, `/owner/blocks` | O | CS-06 đến CS-08 |
 | `POST /owner/bookings/{id}/move`, `/cancel`, `/complete`, `/no-show` | O | DS-05 đến DS-07 |
 | `GET /owner/deposits`, `GET /owner/revenue` | O | DS-09, DT-01 đến DT-03 |
@@ -282,7 +282,6 @@ PAYOS_PAYOUT_CHECKSUM_KEY=
 MAPS_PROVIDER=fake
 GOOGLE_MAPS_API_KEY=
 SMS_PROVIDER=fake
-WEATHER_PROVIDER=fake
 STORAGE_PROVIDER=local
 UPLOAD_DIR=uploads       # nơi lưu ảnh khi dùng local
 TRUST_PROXY_HOPS=0       # số proxy đứng trước api
@@ -311,19 +310,27 @@ Làm từng bước, mỗi bước một nhánh. Bước sau chỉ bắt đầu 
 | 6 | Hủy, hoàn cọc, chuyển cọc, đối soát, tiền lệch, số dư ví chi | QT-31, QT-33, QT-36, AD-05, AD-06 đạt |
 | 7 | Thông báo, SMS, tra cứu của guest, WebSocket cho lịch sân | TB, SB-10 đạt |
 | 8 | Đội và chat | DB, CH đạt |
-| 9 | Doanh thu, khiếu nại, không đá vì mưa | DT, SB-11, DS-10, QT-32, QT-35 đạt |
+| 9 | Doanh thu, khiếu nại | DT, SB-11, DS-10, QT-35 đạt |
 | 10 | Nối payOS thật, thử số tiền nhỏ, tải và bảo mật | Toàn bộ kịch bản nghiệm thu đạt |
 
 Một số điều kiện của bước 2 cần dữ liệu của bước sau. Khi làm các bước này phải nối lại:
 
 | Bước | Nối vào |
 | --- | --- |
-| 3 | Chủ sân xóa tài khoản thì ẩn cụm sân (TK-05) |
-| 5 | Lượt đặt cũ của guest tự vào tài khoản mới (TK-01); chặn xóa tài khoản và chặn cấp quyền chủ sân khi còn lượt đặt chưa đá (TK-05, AD-01) |
+| 4 | Chặn khóa giờ, ngưng hoặc xóa sân con và đổi giờ mở cửa khi giờ đó đã có khách ngoài (QT-08) |
+| 5 | Chặn ngưng hoặc xóa sân con và đổi giờ mở cửa khi còn lượt đặt bị ảnh hưởng (QT-08). Lượt đặt cũ của guest tự vào tài khoản mới (TK-01); chặn xóa tài khoản và chặn cấp quyền chủ sân khi còn lượt đặt chưa đá (TK-05, AD-01) |
 | 6 | Chặn chủ sân xóa tài khoản khi còn cọc chưa chuyển (TK-05) |
 | 7 | Báo khi được cấp quyền chủ sân (TB-14) |
 | 8 | Chặn xóa tài khoản khi đang là trưởng đội (TK-05); chặn cấp quyền chủ sân khi còn trong đội (AD-01) |
 | 9 | Chặn chủ sân xóa tài khoản khi còn khiếu nại chưa giải quyết (TK-05) |
+
+Cách làm khai báo sân (bước 3):
+
+- Admin cấp quyền thì hệ thống tạo luôn cụm sân với tên, địa chỉ và mã địa điểm đã xác minh. Chủ sân sửa được tên, địa chỉ, nhưng không đổi được mã địa điểm.
+- Vị trí chủ sân ghim phải cách vị trí trên Google Maps không quá 500 m. Tọa độ của Google chỉ đọc để so, không lưu.
+- Bật hiển thị cần đủ: tên kinh doanh và số liên hệ, vị trí, ít nhất một ảnh, thời lượng đặt, giờ mở cửa, sân con, giá phủ hết giờ mở cửa của mọi loại sân, mức cọc cùng mốc hủy và tài khoản nhận tiền. Khi đang hiển thị thì không lưu được thay đổi làm thiếu một trong các mục này.
+- Giờ mở cửa và khung giá theo bước 30 phút; giá là bội số của 1.000 đồng.
+- Loại sân và sân thành phần không sửa được sau khi tạo; khai sai thì xóa rồi tạo lại.
 
 Câu lệnh mở đầu gợi ý:
 
@@ -331,6 +338,6 @@ Câu lệnh mở đầu gợi ý:
 
 ## Chưa chọn, chưa cản việc code
 
-- Nhà cung cấp SMS, dữ liệu thời tiết và nơi lưu ảnh. Cần chọn trước bước 10.
+- Nhà cung cấp SMS và nơi lưu ảnh. Cần chọn trước bước 10.
 - Nơi chạy Docker và Redis khi lên production.
 - Cách khấu trừ thuế trên khoản chuyển cho chủ sân. Để sẵn cột `tax_amount` trong `payout_items`, mặc định bằng 0.

@@ -57,14 +57,12 @@ Hệ thống chỉ giữ tiền cọc. Mỗi sân tự khai báo mốc hủy, t�
 | Khách hủy trước mốc hủy | Hoàn đủ cho khách |
 | Khách hủy sau mốc hủy | Chuyển cho chủ sân đúng mức cọc; phần chuyển thừa hoàn cho khách |
 | Khách đến đá | Chuyển cho chủ sân, tính vào tiền sân |
-| Khách không đến | Chuyển cho chủ sân |
+| Khách không đến | Chuyển cho chủ sân đúng mức cọc; phần chuyển thừa hoàn cho khách |
 | Chủ sân hủy | Hoàn đủ cho khách |
-| Trời mưa, khách hoặc cả hai đội chọn không đá | Hoàn đủ cho khách, kể cả sau mốc hủy |
 
 1. Trước khi trả cọc và trước khi hủy, khách luôn thấy mốc hủy và số tiền được hoàn.
 2. Khi được hoàn, khách nhập tài khoản ngân hàng, hệ thống chuyển lại trong 24 giờ.
 3. Phần cọc của chủ sân được giữ đến khi hết giờ đá, rồi chuyển vào ngày làm việc kế tiếp kèm danh sách lượt đặt.
-4. Nút Không đá vì mưa chỉ mở khi dữ liệu thời tiết cho thấy khu vực sân đang mưa, để không ai dùng lý do mưa để né mốc hủy. Chủ sân nhận thông báo sau khi khách đã quyết định.
 
 ### 3. Trở thành chủ sân và mở sân
 
@@ -119,7 +117,6 @@ Khi gửi khiếu nại, người đặt chọn loại vấn đề. Chọn tiề
 | Vị trí người tìm | Trình duyệt, khi người dùng cho phép | Mỗi lần tìm | Chọn khu vực bằng tay |
 | Tọa độ sân và bản đồ | Google Maps. Web chỉ lưu lâu dài mã địa điểm, vì [quy định của Google](https://developers.google.com/maps/documentation/places/web-service/policies) hạn chế lưu các dữ liệu khác; tên và địa chỉ do chủ sân nhập | Khi tạo hoặc sửa cụm sân | Vẫn tìm được theo khu vực và danh sách |
 | Sân có tồn tại hay không | Google Maps, tìm theo tên và địa chỉ | Khi gửi yêu cầu làm chủ sân | Chưa cấp quyền, hướng dẫn đưa sân lên Google Maps rồi gửi lại |
-| Trời mưa tại khu vực sân | Dịch vụ thời tiết, chưa chọn nhà cung cấp | Trước và sát giờ đá | Chủ sân xác nhận có mưa để mở nút Không đá vì mưa |
 | Danh sách tỉnh thành, phường xã | Danh mục hành chính của Nhà nước | Khi có thay đổi địa giới | Dùng bản gần nhất |
 | Danh sách khu vực theo tên quận | Đội dự án tự lập theo tên quận quen dùng ở TP. Hồ Chí Minh, mỗi khu vực gồm nhiều phường | Khi mở thêm thành phố | Phường chưa gán thì không ghép đối theo quận được |
 | Tên, số điện thoại người đặt | Guest hoặc người dùng nhập, xác minh bằng OTP | Khi đặt hoặc đăng ký | OTP sai thì không giữ chỗ |
@@ -151,7 +148,7 @@ Nguyên tắc chung: không bán trùng giờ, không mất dấu tiền của k
 | Quá 10 phút chưa trả cọc | Mở lại khung giờ | Báo mất chỗ, có nút đặt lại |
 | Tiền về sau khi hết giờ giữ chỗ | Giờ còn trống thì vẫn đặt thành công, đã có người khác thì hệ thống hoàn 100% | Kết quả và số tiền sẽ được hoàn |
 | Chuyển thiếu | Chưa tính là đã đặt; hết giờ vẫn thiếu thì hoàn lại | Số tiền còn thiếu |
-| Chuyển thừa | Trừ phần thừa vào tiền sân; khách hủy sau mốc hủy thì hoàn phần thừa cho khách | Số tiền còn phải trả tại sân, hoặc phần thừa sẽ được hoàn |
+| Chuyển thừa | Trừ phần thừa vào tiền sân; khách hủy sau mốc hủy hoặc không đến thì hoàn phần thừa cho khách | Số tiền còn phải trả tại sân, hoặc phần thừa sẽ được hoàn |
 | Sai nội dung, không khớp lượt đặt nào | Đưa vào danh sách tiền lệch để Admin kiểm tra | Hướng dẫn liên hệ hỗ trợ của web |
 | Đối tác báo một giao dịch hai lần | Chỉ ghi nhận một lần | Không ảnh hưởng |
 | Đối tác thanh toán bị gián đoạn | Tạm ngừng nhận lượt đặt mới; khi có lại thì đọc bù giao dịch | Báo tạm thời chưa đặt online được, kèm số điện thoại sân |
@@ -162,7 +159,6 @@ Nguyên tắc chung: không bán trùng giờ, không mất dấu tiền của k
 | Lỗi | Hệ thống xử lý | Người dùng thấy |
 | --- | --- | --- |
 | Sân gặp sự cố, không phục vụ được | Chủ sân đổi sân con hoặc hủy kèm lý do | Báo ngay, hoàn 100% cọc nếu hủy |
-| Trời mưa trước giờ đá | Hỏi khách có đá không; không đá thì hoàn cọc, mở lại giờ và báo chủ sân | Hai lựa chọn Đá hoặc Không đá vì mưa |
 | Sân không tìm thấy trên Google Maps | Giữ yêu cầu ở trạng thái chờ, chưa cấp quyền chủ sân | Cách đưa sân lên Google Maps rồi gửi lại |
 | Chủ sân khóa giờ đã có người đặt | Không cho khóa, yêu cầu đổi sân hoặc hủy trước | Người đặt không bị ảnh hưởng |
 | Chủ sân đổi giá | Chỉ áp dụng cho lượt đặt mới | Người đã đặt giữ giá cũ |
@@ -176,7 +172,6 @@ Nguyên tắc chung: không bán trùng giờ, không mất dấu tiền của k
 | Chỉ một đội trả cọc trong 30 phút | Nhả sân, hoàn 100% cho đội đã trả, trừ 5 uy tín đội chưa trả | Hai đội được báo trận không thành |
 | Đội phải bỏ sân đã đặt để đổi quận | Giữ sân cũ cho đến khi sân mới đủ cọc | Số cọc sân cũ được hoàn, hiện trước khi đồng ý |
 | Một đội hủy sau khi chốt | Đội còn lại chọn hủy và nhận lại 100%, hoặc giữ sân và trả bù cọc | Hai lựa chọn kèm số tiền |
-| Trời mưa, hai đội không thống nhất | Trận giữ nguyên, chỉ hoàn cọc khi cả hai cùng chọn không đá | Lựa chọn của đội kia và lời nhắc thống nhất |
 | Không tìm được đối thủ | Nới dần khoảng Elo mỗi 12 giờ | Tình trạng đang tìm |
 
 ### Hệ thống và dịch vụ bên ngoài
@@ -194,6 +189,7 @@ Nguyên tắc chung: không bán trùng giờ, không mất dấu tiền của k
 
 - Ghép đối, đánh giá đối thủ, Elo và uy tín.
 - Diễn đàn cho người chơi lẻ tìm đội.
+- Không đá vì mưa: khách (hoặc cả hai đội khi ghép đối) tự quyết định, hệ thống kiểm tra khu vực sân có mưa thật, hoàn đủ cọc kể cả sau mốc hủy, mở lại giờ rồi báo chủ sân. Ghép đối mà hai đội không thống nhất thì trận giữ nguyên. Khi chưa có phần này, trời mưa theo đúng quy tắc hủy thường: khách hủy theo mốc hủy, hoặc chủ sân hủy thì khách được hoàn đủ.
 
 **Không làm:**
 
@@ -213,9 +209,10 @@ Chủ dự án trả lời phỏng vấn ngày 25/12/2026.
 | Mục đích | Kinh doanh thật |
 | Chủ sân xóa tài khoản | Được, khi không còn lượt đặt chưa đá, cọc chưa chuyển và khiếu nại chưa giải quyết |
 | Cách tính giá | Bảng giá tính theo giờ; lượt đặt qua nhiều khung giá thì tính theo số phút ở mỗi khung |
-| Ngày lễ | Hệ thống có sẵn danh sách lễ Việt Nam; chủ sân chỉ đặt giá, không đặt thì dùng giá ngày thường |
+| Danh mục phường, xã | Theo địa giới từ 01/7/2025, gồm cả Bình Dương và Bà Rịa - Vũng Tàu cũ: 168 đơn vị |
+| Ngày lễ | Hệ thống có sẵn danh sách lễ Việt Nam, tính cả ngày nghỉ bù; chủ sân chỉ đặt giá, không đặt thì dùng giá ngày thường |
 | Thời lượng đặt | Chủ sân bật 60, 90, 120 phút theo cụm sân |
-| Chuyển thừa rồi hủy sau mốc | Hoàn phần thừa cho khách, chủ sân nhận đúng mức cọc |
+| Chuyển thừa rồi hủy sau mốc hoặc không đến | Hoàn phần thừa cho khách, chủ sân nhận đúng mức cọc |
 | Webhook bị sót | Máy chủ hỏi lại payOS thấy đủ tiền thì vẫn tính là đã đặt |
 | Hủy khi đang chờ cọc | Khách tự hủy được, nhả chỗ ngay |
 | Nguồn lực | 2 người code. Làm đủ bản cơ bản, không cắt bớt; dự kiến ban đầu 2 tuần, xem kế hoạch bên dưới |
@@ -224,7 +221,7 @@ Chủ dự án trả lời phỏng vấn ngày 25/12/2026.
 | Tiền cọc | Web giữ cọc, thu và chuyển qua payOS. Khách không hủy thì web tự chuyển cọc cho chủ sân; hủy trước mốc thì web hoàn cho khách |
 | Công nghệ backend | NestJS, PostgreSQL trên Neon, Redis cho WebSocket và job chạy nền, Docker. Frontend khai báo sau |
 | Mức cọc và mốc hủy | Do chủ sân khai báo. Hủy trước mốc thì hoàn cọc, hủy sau mốc thì không hoàn. Web phải báo rõ điều này cho khách trước khi trả cọc |
-| Trời mưa | Hai đội tự quyết định; không đá thì hệ thống hoàn cọc; chủ sân chỉ biết sau khi hai đội đã quyết định. Hệ thống kiểm tra trời có mưa thật không |
+| Trời mưa | Chưa làm ở bản cơ bản, để giai đoạn sau (chốt ngày 27/12/2026). Trong lúc đó áp dụng quy tắc hủy thường |
 | Kiểm tra chủ sân | Hệ thống kiểm tra sân có trên Google Maps, rồi Admin gọi số điện thoại trên đó để xác minh trước khi cấp quyền |
 | Kiếm đối thủ | Hệ thống tự kiếm, hai trưởng đội xem và bấm chấp nhận |
 | Bỏ sân đã đặt để đổi quận | Đội đó chịu mất cọc nếu đã qua mốc hủy |
@@ -236,7 +233,7 @@ Chủ dự án trả lời phỏng vấn ngày 25/12/2026.
 
 ## Kế hoạch làm bản cơ bản
 
-Làm đủ bản cơ bản cần khoảng 36 ngày công, tức 18 ngày làm việc cho 2 người. Tính thêm dự phòng thì khoảng 4 tuần, thay vì 2 tuần. Số ngày là ước lượng ban đầu, hai bạn code cần xem lại.
+Làm đủ bản cơ bản cần khoảng 35 ngày công, tức 17,5 ngày làm việc cho 2 người. Tính thêm dự phòng thì khoảng 4 tuần, thay vì 2 tuần. Số ngày là ước lượng ban đầu, hai bạn code cần xem lại.
 
 | Tuần | Phần làm | Ngày công |
 | --- | --- | --- |
@@ -254,10 +251,9 @@ Làm đủ bản cơ bản cần khoảng 36 ngày công, tức 18 ngày làm vi
 | 3 đến 4 | Thông báo trên web và thông báo đẩy | 1,5 |
 | 3 đến 4 | Khiếu nại trên dashboard chủ sân | 1,5 |
 | 3 đến 4 | Màn hình tiền lệch của Admin | 1 |
-| 3 đến 4 | Không đá vì mưa, dữ liệu thời tiết | 1 |
 | 3 đến 4 | Doanh thu chi tiết | 1 |
 | 3 đến 4 | Kiểm thử, sửa lỗi | 4 |
-|  | **Tổng** | **36** |
+|  | **Tổng** | **35** |
 
 Hết tuần 2, web đã đặt sân và trả cọc thử được từ đầu đến cuối. Lúc này web dùng bản giả lập payOS, vì tài liệu của payOS không nêu môi trường thử. Trước khi ra mắt mới thử payOS thật bằng số tiền nhỏ của đội dự án.
 

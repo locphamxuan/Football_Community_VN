@@ -16,7 +16,7 @@ Mỗi tài khoản chỉ có một vai trò: người dùng hoặc chủ sân. M
 
 ### Để giai đoạn sau
 
-Ghép đối và Elo, người chơi lẻ tìm đội, đánh giá sau trận. Thiết kế của các phần này nằm ở tab Giai đoạn sau.
+Ghép đối và Elo, người chơi lẻ tìm đội, đánh giá sau trận, không đá vì mưa (QT-32, TB-16). Thiết kế của các phần này nằm ở tab Giai đoạn sau.
 
 ### Thuật ngữ
 
@@ -108,8 +108,7 @@ có hoặc quá giờ
 1. Mở Lịch đặt của tôi để xem các giờ sắp đá và đã đá (SB-08).
 2. Hủy trước mốc hủy do sân khai báo, ví dụ 24 giờ trước giờ đá, thì được hoàn đủ cọc. Hủy sau mốc đó thì cọc thuộc về chủ sân. Màn hình hủy nói rõ điều này trước khi xác nhận.
 3. Khi được hoàn cọc, người đặt nhập tài khoản ngân hàng nhận tiền, hệ thống tự chuyển lại (DS-09).
-4. Trời mưa: người đặt tự quyết định đá hay không. Chọn không đá vì mưa thì hệ thống hoàn đủ cọc, mở lại khung giờ và báo cho chủ sân (QT-32).
-5. Hủy xong, khung giờ trống lại ngay và chủ sân nhận thông báo.
+4. Hủy xong, khung giờ trống lại ngay và chủ sân nhận thông báo.
 
 ### Gửi khiếu nại
 
@@ -301,8 +300,8 @@ Doanh thu bằng tổng tiền cọc và tiền thu tại sân của các lượ
 Hệ thống chỉ giữ tiền cọc. Phần tiền sân còn lại chủ sân tự thu tại sân.
 
 1. Khách trả cọc qua mã QR của payOS, payOS báo về, hệ thống đối chiếu mã đặt sân và số tiền rồi báo đặt sân thành công.
-2. Khách hủy trước mốc hủy, chủ sân hủy, hoặc khách không đá vì mưa: hệ thống hoàn đủ cọc cho khách.
-3. Qua mốc hủy mà khách không hủy: cọc thuộc về chủ sân. Hệ thống vẫn giữ đến khi hết giờ đá, vì còn trường hợp trời mưa hoặc chủ sân hủy.
+2. Khách hủy trước mốc hủy hoặc chủ sân hủy: hệ thống hoàn đủ cọc cho khách.
+3. Qua mốc hủy mà khách không hủy: cọc thuộc về chủ sân. Hệ thống vẫn giữ đến khi hết giờ đá, vì chủ sân vẫn có thể hủy.
 4. Ngày làm việc kế tiếp sau trận, hệ thống chuyển cọc cho chủ sân kèm danh sách lượt đặt.
 5. Mỗi ngày hệ thống so khớp với payOS. Khoản lệch được giữ lại để Admin kiểm tra, rồi gắn đúng lượt đặt, hoàn hoặc chuyển lại (AD-05).
 
@@ -330,9 +329,8 @@ Mọi quy tắc được kiểm tra ở máy chủ. Các con số là đề xu�
 | QT-16 | Một giao dịch được báo nhiều lần chỉ ghi nhận một lần |
 | QT-17 | Tiền về sau khi hết giờ giữ chỗ: khung giờ còn trống thì vẫn đặt thành công, đã có người khác thì hoàn 100% cọc |
 | QT-22 | Tiền lưu bằng số nguyên VND; phần cọc lẻ làm tròn lên 1.000 đồng |
-| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì phần thừa trừ vào tiền sân; khách hủy sau mốc hủy thì phần thừa hoàn cho khách, chủ sân nhận đúng mức cọc |
+| QT-27 | Chuyển thiếu thì chưa tính là đã đặt và báo số còn thiếu; hết giờ giữ chỗ vẫn thiếu thì hoàn lại. Chuyển thừa thì phần thừa trừ vào tiền sân; khách hủy sau mốc hủy hoặc không đến thì phần thừa hoàn cho khách, chủ sân nhận đúng mức cọc |
 | QT-31 | Hủy trước mốc hủy của sân thì hoàn 100% cọc, sau mốc thì cọc thuộc về chủ sân. Đặt sân khi đã qua mốc hủy thì phải báo rõ là không được hoàn nếu hủy. Khách tự hủy được khi đang Chờ cọc: nhả chỗ ngay, tiền đã chuyển thiếu hoặc về sau đó thì hoàn 100% |
-| QT-32 | Nút Không đá vì mưa chỉ mở trước giờ đá và khi dữ liệu thời tiết cho thấy khu vực sân đang mưa; dùng nút này thì hoàn 100% cọc kể cả sau mốc hủy |
 | QT-33 | Cọc chỉ được chuyển cho chủ sân sau khi hết giờ đá; mỗi khoản cọc chỉ hoàn hoặc chuyển đúng một lần |
 | QT-35 | Khiếu nại về sân gửi được đến 7 ngày sau giờ đá và do chủ sân giải quyết, Admin không phân xử. Khiếu nại này không làm dừng việc chuyển cọc |
 | QT-36 | Khoản cọc bị lệch hoặc có khiếu nại về tiền cọc thì tạm giữ, chưa hoàn hay chuyển, cho đến khi Admin xử lý xong |
@@ -354,7 +352,6 @@ Mọi quy tắc được kiểm tra ở máy chủ. Các con số là đề xu�
 | TB-02 | Đặt sân thành công, hoặc mất chỗ vì chưa trả cọc | Guest hoặc người dùng đã đặt; cả đội khi đặt cho đội thành công |
 | TB-05 | Giờ đã đặt bị hủy hoặc đổi sân con | Bên còn lại |
 | TB-15 | Cọc đã được hoàn, hoặc cọc đã chuyển cho chủ sân | Người đặt khi được hoàn, chủ sân khi được chuyển tiền |
-| TB-16 | Khách không đá vì mưa, khung giờ đã trống lại | Chủ sân |
 | TB-17 | Có khiếu nại mới; nhắc lại sau 24 giờ nếu chưa trả lời | Chủ sân, hoặc Admin nếu là tiền cọc |
 | TB-18 | Khiếu nại có trả lời hoặc đã giải quyết | Người gửi khiếu nại |
 | TB-19 | Ví chi không đủ tiền cho các khoản sắp hoàn hoặc chuyển | Admin |
@@ -428,7 +425,6 @@ Phần này cần luật sư xác nhận trước khi ra mắt.
 - [ ] Chủ sân hủy một giờ đã đặt: người đặt nhận thông báo kèm lý do và được hoàn 100% cọc.
 - [ ] Chủ sân chưa khai báo mức cọc, mốc hủy hoặc tài khoản nhận tiền: không bật hiển thị được cụm sân.
 - [ ] Khách hủy sau mốc hủy: không được hoàn, sau giờ đá hệ thống chuyển cọc cho chủ sân.
-- [ ] Trời đang mưa ở khu vực sân, khách chọn không đá: được hoàn đủ cọc, chủ sân nhận thông báo.
 - [ ] Yêu cầu cấp quyền với sân không có trên Google Maps: chưa cấp được quyền chủ sân.
 - [ ] Khách khiếu nại mặt sân hỏng: khiếu nại hiện trên dashboard của đúng chủ sân, Admin không phải xử lý; chủ sân trả lời thì khách nhận thông báo.
 - [ ] Tiền cọc vào mà không khớp lượt đặt nào: khoản đó hiện ở màn hình tiền lệch, Admin gắn đúng lượt đặt hoặc hoàn lại, nhật ký ghi rõ người làm và lý do.

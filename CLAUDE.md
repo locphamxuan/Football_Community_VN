@@ -11,7 +11,7 @@ Nghiệp vụ khác nhau giữa các file thì theo file 02. Cách làm kỹ thu
 ## Phạm vi
 
 - Chỉ làm backend của bản cơ bản. Frontend chưa khai báo.
-- Không làm ghép đối, Elo, đánh giá sau trận, diễn đàn, tỉ số.
+- Không làm ghép đối, Elo, đánh giá sau trận, diễn đàn, tỉ số, không đá vì mưa.
 - Làm theo thứ tự 10 bước ở cuối file 03. Mỗi lần chỉ làm một bước.
 
 ## Công nghệ

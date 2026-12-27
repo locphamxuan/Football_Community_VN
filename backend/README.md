@@ -36,11 +36,11 @@ Nạp dữ liệu mẫu để làm giao diện hoặc thử API, chạy lại nh
 docker compose exec api node dist/seed-sample.js
 ```
 
-| Email | Mật khẩu | Vai trò |
-| --- | --- | --- |
-| `admin@gmail.com` | `123456` | Admin |
+| Email             | Mật khẩu | Vai trò                                                                                                |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `admin@gmail.com` | `123456` | Admin                                                                                                  |
 | `owner@gmail.com` | `123456` | Chủ sân, có sẵn một cụm sân đang hiển thị, bảng giá, hai lượt khách ngoài và một giờ khóa vào ngày mai |
-| `user@gmail.com` | `123456` | Người dùng |
+| `user@gmail.com`  | `123456` | Người dùng                                                                                             |
 
 Đăng nhập bằng `POST /api/v1/auth/login` với `email` và `password`. Mật khẩu này ai cũng biết, nên lệnh chỉ chạy khi `NODE_ENV=development`.
 
